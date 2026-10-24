@@ -1,12 +1,21 @@
 ---
-title: "Controle de Conversores CC-CC"
-subtitle: "Identificação e Controle Clássico Linear e Baseado em Dados de Conversores CC-CC Buck, Boost e Buck-Boost"
-author:
-  - "Luiz Felipe Souza de Lima Silva"
-  - "Orientador: Prof. Dr. Raphael Barros Teixeira"
+pagetitle: "Controle de Conversores CC-CC"
+
 ---
 
-[⬅ Site principal](https://raphateixeira.github.io)
+::: {.rtx-hero}
+[Iniciação científica · Eletrônica de potência]{.rtx-eyebrow}
+
+# Controle de Conversores CC-CC {.unnumbered .unlisted}
+
+Identificação e controle clássico linear e baseado em dados de conversores CC-CC Buck, Boost e Buck-Boost.
+
+[Luiz Felipe Souza de Lima Silva · orientação: Prof. Dr. Raphael Teixeira]{.rtx-meta}
+
+::: {.rtx-acoes}
+[Plano de trabalho](Plano/PlanoIC02.html){.rtx-btn .rtx-btn-primario} [GitHub](https://github.com/raphateixeira/ControleCC2CC){.rtx-btn} [Site do professor](https://raphateixeira.github.io){.rtx-btn}
+:::
+:::
 
 Repositório de acompanhamento do plano de Iniciação Científica **"Identificação e Controle
 Clássico Linear e Baseado em Dados de Conversores CC-CC Buck, Boost e Buck-Boost"** (Luiz
