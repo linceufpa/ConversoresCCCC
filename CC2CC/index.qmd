@@ -63,6 +63,6 @@ conforme o andamento do IC.
 ## Ver também
 
 * [Identificacao](https://raphateixeira.github.io/Notas/fundamentos/identificacao-sistemas/) — fundamentos teóricos usados aqui: projeto de sinais PRBS, persistência de excitação e identificação ARX por mínimos quadrados.
-* [ControleBuck](https://raphateixeira.github.io/ControleBuck/) — mesma metodologia (identificação + PI/MPC) aplicada ao conversor Buck de uma fonte CC controlada.
+* [Conversores de Potência — Buck](https://raphateixeira.github.io/ConversoresPotencia/#buck) — mesma metodologia (identificação + PI/MPC) aplicada ao conversor Buck de uma fonte CC controlada.
 * [ControleDFIG](https://raphateixeira.github.io/ControleDFIG/) — identificação ARX aplicada a um sistema trifásico, como etapa de um controle preditivo (FCS-MPC).
 * [DataDrivenControl](https://raphateixeira.github.io/DataDrivenControl/) — próximo passo: controle direto sobre dados (DeePC) sem passar por um modelo ARX explícito.
