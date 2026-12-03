@@ -104,6 +104,6 @@ Buck-Boost*, com a LAUNCHXL-F28379D, a BOOSTXL-BUCKCONV e gate drivers DRV8323RS
 
 ## Relacionados
 
-* [ConversoresPotencia](https://raphateixeira.github.io/ConversoresPotencia/) — inversor trifásico e DFIG (o Buck morava lá até 2026-11-25).
+* [InversorTrifasico](https://raphateixeira.github.io/InversorTrifasico/) — inversor trifásico (ex-ConversoresPotencia; o Buck morava lá até 2026-11-25).
 * [ProjetosCCS](https://raphateixeira.github.io/ProjetosCCS/) — a placa LAUNCHXL-F28379D (primeiro projeto no CCS, ADC/DAC).
 * [DeePC](https://raphateixeira.github.io/DeePC/) — DeePC/SPC; [Notas](https://raphateixeira.github.io/Notas/#controle-dados) — Koopman, SINDy e RL.

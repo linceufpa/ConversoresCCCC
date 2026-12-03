@@ -135,7 +135,7 @@ format:
 ## Mapa: cada ideia do inversor no caminho do Luiz
 
 ::: {style="font-size:0.72em"}
-| Inversor ([plano](https://raphateixeira.github.io/ConversoresPotencia/InversorTrifasico/08NovosMetodos/MapaNovosMetodos.html)) | Versão CC-CC | Para o Luiz? |
+| Inversor (plano de novos métodos) | Versão CC-CC | Para o Luiz? |
 |------|----------|---|
 | E1 · MPC sem erro de regime (Kalman) | observador de perturbação de carga no PI/RST/MPC | **sim** |
 | E2 · FCS de horizonte longo | FCS de **um braço**: 2^N sequências, N = 8 → 256, enumeração direta | depois do MPC |
