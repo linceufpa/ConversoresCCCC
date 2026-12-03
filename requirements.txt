@@ -1,0 +1,8 @@
+# requirements.txt
+jupyter
+pyyaml
+pandas
+numpy
+sympy
+scipy
+matplotlib

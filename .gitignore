@@ -1,0 +1,59 @@
+# Quarto
+/.quarto/
+**/*.quarto_ipynb
+/_site/
+/_freeze/
+**/index_files/
+*_cache/
+*_files/
+
+# Tema compartilhado: baixado de raphateixeira/.github no build (ver .github/scripts/atualizar-tema.sh na raiz de GitRTx)
+/TemaRTx.scss
+
+# Pacotes .zip dos projetos do CCS: gerados a cada renderização (scripts/empacota_projetos.py)
+/downloads/
+
+# PDFs de terceiros (direitos autorais): uso local, nunca versionar
+**/Referencias/
+**/referencias/*.pdf
+*.pdf.local
+
+# Planos de IC assinados (trazem dados pessoais do aluno): só locais
+Buck/Plano/PlanoIC01.pdf
+
+# MATLAB/Simulink
+cache/
+slprj/
+*.slxc
+*.asv
+*.autosave
+*.mexmaci64
+*.mexmaca64
+
+# Code Composer Studio: workspace e artefatos de build
+.metadata/
+.launches/
+**/Debug/
+**/Release/
+**/CPU1_RAM/
+**/CPU1_FLASH/
+**/*.obj
+**/*.out
+**/*.map
+**/*.pp
+**/*.d
+**/.clangd/
+**/.clangd
+**/.settings/org.eclipse.cdt.codan.core.prefs
+**/device/driverlib/
+**/targetConfigs/readme.txt
+
+# Sistema e ferramentas
+.DS_Store
+__pycache__/
+.ipynb_checkpoints/
+.claude/
+.luarc.json
+*.log
+
+/.luarc.json

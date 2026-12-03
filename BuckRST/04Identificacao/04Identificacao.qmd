@@ -1,0 +1,49 @@
+---
+title: "Identificação de sistemas do Buck"
+subtitle: "Buck RST · 04 — excitação PRBS e modelo ARX por mínimos quadrados"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+lang: pt-BR
+format:
+  revealjs:
+    include-in-header: ../_comum/_mathjax.html
+    theme: [simple, ../../TemaRTx.scss]
+    transition: fade
+    slide-number: true
+    width: 1600
+    height: 900
+    center: false
+    title-slide-attributes:
+      data-background-image: "../_comum/imgs/ufpa-colorido.png"
+      data-background-size: "84px"
+      data-background-position: "top 45px center"
+---
+
+## Onde estamos {.small-slide}
+
+O degrau (03) mostrou que o modelo nominal não basta. Vamos **identificar** um modelo discreto a partir de dados.
+
+## Excitação e coleta {.small-slide}
+
+- Entrada: PRBS somada à razão cíclica de operação; período de amostragem $T_s$ _a definir_.
+- Saída: $v_o$ amostrada; conjuntos de **estimação** e de **validação** separados.
+
+## Modelo ARX {.small-slide}
+
+$$
+A(q^{-1})\,y(k) = q^{-d} B(q^{-1})\,u(k) + e(k)
+$$
+
+- Estimação por mínimos quadrados: $\hat\theta = (\Phi^\top\Phi)^{-1}\Phi^\top y$.
+- Escolha de ordem e atraso $d$ por validação (ajuste, resíduos).
+
+## Resultado {.small-slide}
+
+<!-- TODO: ordem escolhida, polinômios A e B, ajuste (%) na validação -->
+
+## Resumo e próxima {.small-slide}
+
+- Modelo ARX do Buck, validado em dados não usados na estimação.
+- **Próxima (05):** projetar o PI sobre esse modelo.
+
+{{< include ../_comum/_encerramento.qmd >}}

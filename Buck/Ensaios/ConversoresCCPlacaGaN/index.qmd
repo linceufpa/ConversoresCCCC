@@ -1,0 +1,288 @@
+---
+title: "Conversores CC-CC na Placa do Inversor"
+subtitle: "Topologias com os três braços do BOOSTXL-3PHGANINV e métodos de identificação e controle para a pesquisa do Luiz: do PI e do RST ao LPV e ao preditivo"
+institute: "Universidade Federal do Pará"
+author: "Prof. Dr. Raphael Teixeira"
+date: "2026-11-18"
+date-modified: last-modified
+lang: pt
+format:
+  revealjs:
+    theme: [simple, ../../../TemaRTx.scss]
+    self-contained: true
+    transition: fade
+    slide-number: true
+    center: false
+    width: 1600
+    height: 900
+    footer: " "
+    html-math-method: mathjax
+    code-line-numbers: false
+    title-slide-attributes:
+      data-background-image: "../../imgs/ufpa-colorido.png"
+      data-background-size: "5%"
+      data-background-position: "top 3% center"
+---
+
+## O ponto de partida
+
+::: {style="font-size:0.92em"}
+- **Plano de IC do Luiz** ([ControleCC2CC](../../../CC2CC/Plano/PlanoIC02.qmd)): identificação (mínimos quadrados e RLS) e controle (PI, MPC, DeePC) de buck, boost e buck-boost. Previa a BOOSTXL-BUCKCONV e estágios montados com os drivers DRV8323RS/DRV8320RS.
+- **Caminho do Luiz até aqui**: identificação do buck → controle linear da família PID → **RST** (agora) → preditivo, se fizer sentido.
+- **Proposta**: usar a **placa do inversor** (LAUNCHXL-F28379D + BOOSTXL-3PHGANINV) como bancada CC-CC **reconfigurável**. Três meias-pontes de GaN com sensor de corrente em linha, sensores de tensão e proteção, já usadas no inversor e no [buck no braço A](../BuckBracoInversor/index.qmd) (firmware `BK02IdentificacaoGaN`).
+- Vantagem: **não montar hardware de potência**; boost, buck-boost, intercalado e carga ativa só com indutores, capacitores e resistores por fora.
+- Esta apresentação: (1) quais topologias cabem na placa; (2) o que levar das ideias do inversor; (3) LPV faz sentido?; (4) uma trilha para o Luiz.
+:::
+
+# Topologias com três braços
+
+## A restrição que manda: um barramento só
+
+::: {style="font-size:0.9em"}
+- Os três braços ligam-se ao **mesmo** barramento (+48V/GND da placa). Cada braço é uma meia-ponte: o nó de saída (VA, VB, VC) vai ao barramento pela chave de cima e ao GND pela de baixo.
+- Portanto, toda topologia tem **uma porta no barramento** e a outra entre um nó (via indutor) e o GND, ou entre dois nós.
+- **Sensores disponíveis** (como no BK02):
+
+| Grandeza | Sensor | Observação |
+|---|---|---|
+| corrente de cada braço | shunt + INA240, **em linha** | é a corrente do indutor ligado ao nó |
+| tensão de cada nó (VA, VB, VC) | divisor + filtro de **1,2 kHz** | um braço **desligado** vira voltímetro (como no BK02) |
+| barramento V~dc~ | divisor (ADCIN14) | no boost, é a **saída** |
+
+- O filtro de 1,2 kHz entra no modelo (um polo a mais, z ≈ 0,69 no BK02).
+:::
+
+## Catálogo: o que dá para montar
+
+::: {style="font-size:0.74em"}
+| | Topologia | Braços | Porta de entrada → saída | Sensores | Interesse |
+|-|-------|--|--------|--------|--------|
+| **T1** | Buck (chave de baixo aberta ou síncrono) | A | barramento → nó A + LC | i~L~ (A), v~o~ (B) | **pronto** (BK02) |
+| **T2** | Boost | A | fonte + L no nó A → barramento | i~L~ (A), v~in~ (B), v~o~ = V~dc~ | zero no semiplano direito |
+| **T3** | Buck **intercalado** (2 fases) | A, B | barramento → 2 indutores + C comum | i~L1~, i~L2~, v~o~ (C) | MIMO, divisão de corrente, ondulação |
+| **T4** | Buck + **carga ativa** | A, B | A alimenta C; B devolve energia de C ao barramento | i~L~ (A, B), v~o~ (C) | carga programável: degraus, potência constante |
+| **T5** | Boost + **carga ativa** | A, B | A eleva até o barramento; B (buck) consome do barramento num resistor | i~L~ (A, B), V~dc~, v~in~ (C) | carga variável na saída do boost |
+| **T6** | Buck-boost **em cascata** (boost → barramento → buck) | A, B | fonte + L no nó A → barramento → nó B + LC | i~L~ (A, B), V~dc~, v~o~ (C) | elevador e abaixador: o buck-boost do plano |
+| **T7** | Ponte H (CC bipolar) | A, B | barramento → carga entre VA e VB | i (A), v~A~−v~B~ | 4 quadrantes; **motor CC** |
+:::
+
+
+## T2 · Boost num braço
+
+```
+ V_in ──L──┬─ nó A ─[cima]─ barramento ──┬── C_bar ── R
+           └─[baixo]─ GND ───────────────┴── GND
+ i_L: braço A (em linha) · v_in: borne VB · v_o = V_dc
+```
+
+::: {style="font-size:0.88em"}
+- É o buck do BK02 **com o fluxo invertido**: a chave de baixo é a principal; a de cima, o "diodo" (ou síncrona).
+- **Cuidados**: (1) a placa tira 5 V/3,3 V do barramento (LM5017): ao ligar, o barramento sobe por condução reversa da chave de cima até ≈ V~in~ — **conferir a tensão mínima** no manual (`00Bancada/docs/`); (2) **nunca sem carga** (a saída dispara): proteção por software em V~dc~ e resistor sempre ligado; (3) somar a capacitância do barramento da placa a C.
+- Fonte de 20 V/0,5 A → potência baixa: V~in~ ≈ 10 V, R ≈ 100–200 Ω (tabela adiante).
+:::
+
+## T4 · Buck com carga ativa (a bancada que gera as perturbações)
+
+```
+ barramento ─[braço A]─ nó A ─L1─┬─ C ─┬─L2─ nó B ─[braço B]─ barramento
+                                 GND   GND
+ braço A: buck (alimenta C) · braço B: boost (tira corrente de C)
+ v_o: borne VC (braço C desligado)
+```
+
+::: {style="font-size:0.88em"}
+- O braço B **controla a corrente que sai de C**: carga resistiva programável, degraus de carga, carga periódica e **carga de potência constante** (i = P/v~o~: resistência incremental negativa, instabiliza o buck).
+- A energia **volta ao barramento**: a fonte só cobre as perdas. Dá para testar cargas maiores que os 0,5 A da fonte.
+- É o gerador de perturbações para **rejeição de carga**, **LPV** (a carga vira o parâmetro de escalonamento) e **ILC** (carga periódica).
+- T5 é o equivalente para o boost (o braço B, como buck, consome do barramento num resistor).
+:::
+
+## T6 e T7: buck-boost e ponte H
+
+::: {style="font-size:0.9em"}
+**T6 · Buck-boost em cascata** (boost no braço A → barramento → buck no braço B)
+
+- Eleva **ou** abaixa: V~o~ = V~in~ · D~B~/(1 − D~A~), com o barramento como estágio intermediário.
+- Duas entradas (D~A~, D~B~), três estados lentos (i~L1~, V~dc~, v~o~): **MIMO** e controle hierárquico (o boost regula o barramento, o buck regula a saída). Substitui o buck-boost montado do plano original.
+
+**T7 · Ponte H** (carga entre VA e VB)
+
+- Saída CC de **qualquer polaridade** (PWM unipolar ou bipolar): conversor de 4 quadrantes.
+- **Motor CC**: liga com o trabalho anterior do Luiz na [bancada motor-gerador](../../../CC2CC/IdentificacaoMotorGerador/Motor%20Gerador%20Indentifica%C3%A7%C3%A3o.ipynb) — a mesma placa aciona o motor e o identifica.
+
+**O que não cabe**
+
+- **Não cabe** sem peças externas: buck-boost de 4 chaves, SEPIC, Ćuk, ponte ativa dupla (exigem dois barramentos, diodo/capacitor de acoplamento ou transformador). O buck-boost inversor de uma chave cabe em tese, mas tira a referência dos sensores do GND: **não recomendado**.
+:::
+
+# Das ideias do inversor ao CC-CC
+
+## O que muda do inversor para o CC-CC
+
+::: {style="font-size:0.9em"}
+| | Inversor (carga RL) | CC-CC |
+|---|---|---|
+| Ordem | 1ª por fase (RL) | **2ª** (L e C) + o filtro do sensor |
+| Entrada | 8 vetores / 3 razões cíclicas | **2 estados** por braço / 1 razão cíclica |
+| Não linearidade | tempo morto | **bilinear** no boost (d multiplica os estados), **descontínua** (DCM) com carga leve |
+| Dinâmica × ponto de operação | quase fixa | **fixa no buck**, **muda muito no boost** (zero no semiplano direito) |
+| Referencial | dq gira a 60 Hz | CC: sem rotação |
+| Perturbação típica | modelo errado | **degrau de carga** (agora gerável pela carga ativa T4/T5) |
+:::
+
+- Consequência: várias apostas do inversor ficam **mais simples** no CC-CC (2 estados de entrada) e outras ficam **mais interessantes** (bilinear, LPV).
+
+## Mapa: cada ideia do inversor no caminho do Luiz
+
+::: {style="font-size:0.72em"}
+| Inversor ([plano](https://raphateixeira.github.io/ConversoresPotencia/InversorTrifasico/08NovosMetodos/MapaNovosMetodos.html)) | Versão CC-CC | Para o Luiz? |
+|------|----------|---|
+| E1 · MPC sem erro de regime (Kalman) | observador de perturbação de carga no PI/RST/MPC | **sim** |
+| E2 · FCS de horizonte longo | FCS de **um braço**: 2^N sequências, N = 8 → 256, enumeração direta | depois do MPC |
+| E3 · MPC contínuo com QP | MPC da razão cíclica com **limite de corrente** no indutor (plano original) | **sim** (etapa 7) |
+| E4 · ILC | rejeição de **carga periódica** (T4) | opcional |
+| E5 · SINDy e tempo morto | SINDy descobre o **modelo bilinear** do boost e a fronteira CCM/DCM | **sim** (boost) |
+| E7 · otimização bayesiana | sintonia de PI/RST por ensaios repetidos | opcional |
+| A1 · FCS-DeePC | **2 entradas** (liga/desliga): a prova de conceito mais simples possível | mestrado |
+| A2 · Koopman chaveado | buck/boost = **sistema afim chaveado** com 2 modos: o caso clássico | mestrado |
+| A3 · variável instrumental em malha fechada | identificar com o PI/RST ligado, sem viés | **sim** |
+| A4 · não linearidade controlada | **DCM** como não linearidade graduável (pela carga ativa) | **sim** |
+| A5 · identificação em contexto | um meta-modelo para **buck, boost e buck-boost** | mestrado |
+:::
+
+# Identificação e controle para o Luiz
+
+## Identificação: do ARX ao modelo bilinear
+
+::: {style="font-size:0.88em"}
+1. **ARX por mínimos quadrados e RLS** (o plano): já sabemos do BK02 que, com ruído, o LS **vicia**.
+2. **Erro de saída / Steiglitz–McBride** (acerta no BK02) e **variável instrumental**: o próximo passo natural.
+3. **Malha fechada**: identificar com o PI ou o RST ligado (A3): instrumentos e métodos indiretos.
+4. **Vários pontos de operação** (boost): um modelo local por D e por carga → base do LPV.
+5. **Modelo bilinear** do boost, direto dos dados: o modelo médio é
+   $L\,\dot i_L = v_{in} - (1-d)\,v_o$, $\;C\,\dot v_o = (1-d)\,i_L - v_o/R$ — termos $d\,v_o$ e $d\,i_L$. SINDy com biblioteca $\{i_L, v_o, d, d\,i_L, d\,v_o\}$ deve **achá-los** (E5); Koopman bilinear é o mesmo caminho.
+6. **Não linearidade graduável**: carga leve → **DCM**. A carga ativa (T4/T5) leva o conversor de CCM a DCM aos poucos (A4).
+:::
+
+## Controle linear: PI, cascata e RST
+
+::: {style="font-size:0.88em"}
+- **Cascata** (corrente interna pelo sensor em linha, tensão externa): obrigatória no boost (o zero no semiplano direito limita a malha de tensão direta).
+- **RST** (Landau & Zito): $R(q^{-1})u = T(q^{-1})r - S(q^{-1})y$
+  - alocação de polos sobre o ARX identificado;
+  - **robusto**: moldar as funções de sensibilidade (margens de módulo e de atraso), integrador em S e polos auxiliares;
+  - rejeição de perturbação de carga (pela carga ativa T4) e **parametrização de Youla** para ajustar sem mexer no seguimento;
+  - **RST adaptativo** (autoajustável): RLS + alocação de polos a cada amostra — o mesmo esquema do VSI05 do inversor.
+- Comparação justa PI × RST × RST adaptativo com o **mesmo** perfil de referência e de carga.
+:::
+
+## Sintonia direta por dados: VRFT
+
+::: {style="font-size:0.88em"}
+- **VRFT** (*Virtual Reference Feedback Tuning*; Campi, Lecchini e Savaresi, *Automatica* 2002): com **um ensaio** em malha aberta e um modelo de referência $M(z)$, ajusta um controlador de **estrutura fixa** (PI, PID, RST) por mínimos quadrados, **sem modelo da planta**.
+  - referência virtual $\bar r = M^{-1} y$, erro virtual $\bar e = \bar r - y$; o controlador $C(\rho)$ deve levar $\bar e$ em $u$:
+  $\;\hat\rho = \arg\min_\rho \| L\,(u - C(\rho)\,\bar e)\|^2$, linear em $\rho$.
+  - com ruído: **variável instrumental** (de novo a A3).
+- Família: IFT (*Iterative Feedback Tuning*), CbT (*Correlation-based Tuning*); escola forte no Brasil (UFRGS: Bazanella, Campestrini, Eckhard — livro *Data-Driven Controller Design*, Springer 2012).
+- **Por que é a melhor aposta para o Luiz**: é a ponte exata entre o que ele faz (PI, RST, mínimos quadrados) e o controle baseado em dados do projeto. Comparação direta: **RST por identificação + alocação × RST por VRFT**, nos mesmos dados.
+:::
+
+## LPV: faz sentido para o Luiz?
+
+::: {style="font-size:0.74em"}
+**No buck, pouco**: $G_{vd}(s) = \dfrac{V_{in}}{LC s^2 + (L/R)s + 1}$ não depende de D; só V~in~ (ganho, compensável por *feedforward*) e R (amortecimento).
+
+**No boost (e no buck-boost), sim**: $\;G_{vd}(s) = \dfrac{V_o}{1-D}\,\dfrac{1 - s\,L/[(1-D)^2R]}{1 + s\,L/[(1-D)^2R] + s^2 LC/(1-D)^2}$
+
+| R [Ω] | D | V~o~ [V] | f~0~ [Hz] | zero no SPD [Hz] | I~in~ [A] |
+|---|---|---|---|---|---|
+| 200 | 0,3 | 14,3 | 346 | 7090 | 0,10 |
+| 200 | 0,5 | 20,0 | 247 | 3617 | 0,20 |
+| 200 | 0,6 | 25,0 | 198 | 2315 | 0,31 |
+| 100 | 0,5 | 20,0 | 247 | 1809 | 0,40 |
+
+V~in~ = 10 V, L = 2,2 mH, C = 47 µF (os do BK02; sem a capacitância do barramento da placa), modo contínuo em todos.
+
+- O zero no semiplano direito anda de 7 kHz a 1,8 kHz e a ressonância de 346 a 198 Hz: **um PI/RST fixo é conservador**. Parâmetros de escalonamento naturais: **D (ou V~o~) e a carga**.
+:::
+
+## LPV: um caminho em degraus
+
+::: {style="font-size:0.9em"}
+| Degrau | O que é | Nível |
+|---|---|---|
+| 1 | Modelos ARX **locais** em vários D e cargas (carga ativa T5) | IC |
+| 2 | **RST por escalonamento de ganhos**: interpolar os RST locais por D medido | IC |
+| 3 | Modelo **LPV global** (LPV-ARX com p = D ou V~o~), identificado de uma vez | IC avançada / mestrado |
+| 4 | Síntese LPV: controlador politópico por LMI, garantia para toda a faixa | mestrado |
+| 5 | LPV **direto dos dados**: lema de Willems LPV, DPC/DeePC LPV ([Verhoek, Tóth et al.](https://arxiv.org/pdf/2412.18543)) | mestrado/doutorado |
+:::
+
+- **Resposta**: LPV faz sentido para o Luiz **quando o boost entrar** e a carga variar. Os degraus 1–2 cabem na IC e dialogam direto com o RST; 3–5 são a continuação natural (e conversam com o que está quente: DeePC LPV).
+- O buck serve de **caso de controle**: o mesmo método LPV deve dar um escalonamento quase constante.
+
+## Preditivo: quando entra
+
+::: {style="font-size:0.88em"}
+- **Faz sentido** no plano dele (etapa 7) e fica **mais simples** que no inversor:
+  - MPC da razão cíclica com **limite de corrente** no indutor e limite de D: o que o PI/RST não faz explicitamente;
+  - **MPC explícito**: modelo de 2–3 estados → lei afim por partes em tabela, barata na LaunchPad;
+  - no boost, o horizonte **enxerga o zero no semiplano direito** (o "efeito contrário" inicial da tensão).
+- **DeePC no buck**: o primeiro DeePC na placa pode ser o do buck (sistema de 2ª ordem, entrada escalar): menos risco que o do inversor (repositório [DeePC](https://raphateixeira.github.io/DeePC/)).
+- **Sem erro de regime**: observador da perturbação de carga (E1), testado com a carga ativa.
+- Ordem sugerida: RST (agora) → VRFT → MPC com restrição → DeePC. Se o tempo da IC acabar no RST/VRFT/LPV local, já é um trabalho completo.
+:::
+
+# Plano
+
+## Uma trilha para o Luiz
+
+::: {style="font-size:0.7em"}
+| Fase | Bancada | Identificação | Controle | Produto |
+|---|---|---|---|---|
+| **1** (agora) | T1 buck (BK02) | ARX, RLS, Steiglitz–McBride | PI, **RST** por alocação | ensaio BK02 + RST na placa |
+| **2** | T1 + T4 (carga ativa) | VRFT com IV | **RST por VRFT** × RST por identificação; rejeição de carga | **1º artigo** (congresso) |
+| **3** | T2 boost + T5 | ARX locais em vários D; SINDy bilinear | cascata; RST robusto | modelo do boost na placa |
+| **4** | T2 + T5 | modelo LPV (local → global) | **RST escalonado** (LPV degrau 2) | **2º artigo** |
+| **5** (se couber) | T1/T2 | — | MPC com limite de corrente; DeePC no buck | ponte para o mestrado |
+| extra | T3, T6, T7 | MIMO (intercalado, cascata) | divisão de corrente; motor CC | TCC / outro aluno |
+:::
+
+::: {style="font-size:0.85em"}
+- Fundamentos já publicados para ele: [identificação no Notas](https://raphateixeira.github.io/Notas/fundamentos/identificacao-sistemas/index.html), [controle digital](https://raphateixeira.github.io/Notas/fundamentos/controle-digital/index.html), [MPC](https://raphateixeira.github.io/Notas/fundamentos/controle-mpc/index.html), [DeePC](https://raphateixeira.github.io/DeePC/). A criar: **RST** (Landau & Zito), **VRFT**, **LPV** (`Notas/fundamentos`).
+:::
+
+## Firmware: o que reaproveitar
+
+::: {style="font-size:0.9em"}
+- **Base**: `BK02IdentificacaoGaN` (PWM do braço A, chave de baixo aberta ou síncrona, rampa de partida, proteção 1,5 A/15 V, PRBS com média síncrona, `DadosBuck[8][2044]`).
+- **Novo parâmetro `topologia`** no mesmo projeto: 1 buck, 2 boost, 3 buck + carga ativa, 4 boost + carga ativa, 5 cascata… muda quais braços chaveiam, quais sensores são entrada/saída e a proteção (no boost, **sobretensão em V~dc~**).
+- **Carga ativa**: no braço B, uma malha de corrente (PI em i~L2~) com referência programável: constante, degrau, periódica, P/v~o~.
+- **Controladores** em funções separadas (`ControlePI`, `ControleRST` com polinômios R, S, T de ordem configurável), como o `modo` do inversor.
+- **Infraestrutura I** do inversor (serial + Python) serve igual: ensaios automatizados de VRFT e dos pontos de operação do LPV.
+:::
+
+## Apostas para artigo com o Luiz
+
+::: {style="font-size:0.85em"}
+| | Aposta | Por que | Onde (sugestão) |
+|-|------|------|----|
+| **L1** | RST por VRFT × RST por identificação em buck e boost GaN | ponte clássico ↔ dados; comparação experimental limpa | CBA, SBAI → *JCAES* (Springer/SBA) |
+| **L2** | Bancada CC-CC **reconfigurável** numa placa de inversor, com **carga ativa** que recicla energia | baixo custo, ensino e pesquisa; ninguém precisa montar potência | COBEP → *Eletrônica de Potência* (SOBRAEP); *IEEE Trans. on Education* |
+| **L3** | RST/LPV escalonado para o boost, com a carga como parâmetro | o zero no semiplano direito móvel; dados de vários pontos | *JCAES*; depois *Control Engineering Practice* |
+| **L4** | SINDy recuperando o modelo bilinear do boost na placa | interpretável; liga com o E5 do inversor | congresso (CBA); depois revista com o A4 |
+:::
+
+- Conferir o Qualis atual na Sucupira. L1 e L2 cabem no tempo da IC; L3 e L4 são a continuação.
+
+## Riscos e cuidados
+
+::: {style="font-size:0.9em"}
+- **Boost sem carga**: a saída dispara. Resistor sempre ligado e proteção por software em V~dc~ antes de qualquer ensaio.
+- **Alimentação auxiliar da placa** vem do barramento: no boost, conferir se V~in~ basta para ligar o LM5017 (manual em `00Bancada/docs/`).
+- **Fonte de 20 V/0,5 A**: limita a potência; a carga ativa (T4) contorna devolvendo energia ao barramento.
+- **Filtro de 1,2 kHz** nos sensores de tensão: limita a banda da malha de tensão e entra no modelo.
+- **DCM** com carga leve: escolher L e R para ficar em CCM nos ensaios lineares (ou usar de propósito, A4).
+- **Hardware compartilhado com o inversor**: combinar horários; firmware separado (workspace `Buck/Firmware/`).
+- **Plano de IC**: muda o hardware (placa GaN no lugar da BOOSTXL-BUCKCONV e dos DRV83xx); registrar no relatório parcial.
+:::

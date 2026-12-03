@@ -1,0 +1,46 @@
+---
+title: "Parametrização do Buck"
+subtitle: "Buck RST · 02 — escolha e medição de Vin, L, C, R e fs"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+lang: pt-BR
+format:
+  revealjs:
+    include-in-header: ../_comum/_mathjax.html
+    theme: [simple, ../../TemaRTx.scss]
+    transition: fade
+    slide-number: true
+    width: 1600
+    height: 900
+    center: false
+    title-slide-attributes:
+      data-background-image: "../_comum/imgs/ufpa-colorido.png"
+      data-background-size: "84px"
+      data-background-position: "top 45px center"
+---
+
+## Onde estamos {.small-slide}
+
+O modelo médio (01) depende de $V_\text{in}$, $L$, $C$, $R$ e $f_s$. Aqui fixamos os valores do protótipo.
+
+## Especificações e dimensionamento {.small-slide}
+
+| Grandeza | Valor | Origem |
+|---|---|---|
+| $V_\text{in}$ | _a preencher_ | fonte |
+| $V_o$ nominal | _a preencher_ | especificação |
+| $f_s$ | _a preencher_ | PWM do microcontrolador |
+| $L$ | _a preencher_ | $\Delta i_L \le$ _%_ |
+| $C$ | _a preencher_ | $\Delta v_o \le$ _%_ |
+| $R$ | _a preencher_ | carga nominal |
+
+## Modelo numérico {.small-slide}
+
+Com os valores acima: $\omega_0$, $\zeta$ e $G_{vd}(s)$ numérico (script `matlab/parametros.m`).
+
+## Resumo e próxima {.small-slide}
+
+- Parâmetros definidos e modelo numérico de referência.
+- **Próxima (03):** ensaios em malha aberta para comparar com o modelo.
+
+{{< include ../_comum/_encerramento.qmd >}}

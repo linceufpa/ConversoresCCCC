@@ -8,7 +8,6 @@ lang: pt-BR
 | Campo | Informação |
 |---|---|
 | Aluno(a) | Kauã dos Santos Oliveira |
-| Matrícula | [matrícula omitida] |
 | Curso | Engenharia Elétrica |
 | Orientador | Prof. Dr. Raphael Barros Teixeira |
 | Unidade | Faculdade de Engenharia Elétrica – Campus Universitário de Tucuruí (UFPA) |
@@ -16,9 +15,6 @@ lang: pt-BR
 | Período de execução | 12 meses |
 | Carga horária | 20 horas semanais |
 
-::: {.callout-note}
-Documento original (PDF assinado): [`PlanoIC01.pdf`](PlanoIC01.pdf).
-:::
 
 ## Resumo
 

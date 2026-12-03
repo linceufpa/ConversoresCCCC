@@ -1,0 +1,43 @@
+---
+title: "Ensaios em malha aberta"
+subtitle: "Buck RST · 03 — degrau de razão cíclica e comparação com o modelo"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+lang: pt-BR
+format:
+  revealjs:
+    include-in-header: ../_comum/_mathjax.html
+    theme: [simple, ../../TemaRTx.scss]
+    transition: fade
+    slide-number: true
+    width: 1600
+    height: 900
+    center: false
+    title-slide-attributes:
+      data-background-image: "../_comum/imgs/ufpa-colorido.png"
+      data-background-size: "84px"
+      data-background-position: "top 45px center"
+---
+
+## Onde estamos {.small-slide}
+
+Temos o modelo numérico (02). Vamos medir a resposta real do conversor, sem realimentação.
+
+## Ensaio ao degrau {.small-slide}
+
+- Degrau em $d$ em torno do ponto de operação; registro de $v_o$ (e $i_L$) por ADC.
+- Medidas: ganho estático, tempo de subida, sobressinal, tempo de acomodação.
+
+<!-- TODO: figura do ensaio (imgs/degrau_malha_aberta.png) e dados em dados/ -->
+
+## Modelo × medição {.small-slide}
+
+- Comparar a resposta de $G_{vd}(s)$ com o ensaio.
+- Diferenças esperadas: perdas (resistências parasitas), atraso de PWM/ADC, não linearidades.
+
+## Resumo e próxima {.small-slide}
+
+- O modelo nominal descreve a tendência, mas não o conversor real em detalhe.
+- **Próxima (04):** identificar um modelo direto dos dados (ARX).
+
+{{< include ../_comum/_encerramento.qmd >}}

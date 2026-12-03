@@ -1,0 +1,51 @@
+---
+title: "Modelo médio do Buck"
+subtitle: "Buck RST · 01 — de um sistema chaveado a um modelo contínuo"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+lang: pt-BR
+format:
+  revealjs:
+    include-in-header: ../_comum/_mathjax.html
+    theme: [simple, ../../TemaRTx.scss]
+    transition: fade
+    slide-number: true
+    width: 1600
+    height: 900
+    center: false
+    title-slide-attributes:
+      data-background-image: "../_comum/imgs/ufpa-colorido.png"
+      data-background-size: "84px"
+      data-background-position: "top 45px center"
+---
+
+## Onde estamos {.small-slide}
+
+Conhecemos a estrutura e as duas etapas de operação (00). Falta um modelo **utilizável no projeto do controle**.
+
+## Média no espaço de estados {.small-slide}
+
+Estados $x = [i_L,\ v_C]^\top$, entrada $d$, MCC, componentes ideais:
+
+$$
+L\frac{di_L}{dt} = d\,V_\text{in} - v_C, \qquad
+C\frac{dv_C}{dt} = i_L - \frac{v_C}{R}
+$$
+
+## Ponto de operação e pequenos sinais {.small-slide}
+
+Em regime: $V_C = D\,V_\text{in}$, $I_L = V_C/R$. Perturbando ($d = D + \hat d$):
+
+$$
+G_{vd}(s) = \frac{\hat v_C(s)}{\hat d(s)} =
+\frac{V_\text{in}/(LC)}{s^2 + \dfrac{1}{RC}\,s + \dfrac{1}{LC}}
+$$
+
+- Sistema de 2ª ordem: $\omega_0 = 1/\sqrt{LC}$, $\zeta = \dfrac{1}{2R}\sqrt{L/C}$.
+
+## Resumo e próxima {.small-slide}
+
+- Modelo médio: 2 estados, ganho $V_\text{in}$, pólos dependentes de $R$, $L$, $C$.
+- **Próxima (02):** valores numéricos dos componentes do protótipo.
+
+{{< include ../_comum/_encerramento.qmd >}}

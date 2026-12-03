@@ -1,0 +1,109 @@
+---
+pagetitle: "Conversores CC-CC"
+---
+
+<!-- Página única do repositório: cada trilha tem uma seção com links diretos para o conteúdo.
+     Âncoras fixas (#buck, #firmware-buck, #buck-rst, #cc2cc) usadas na navbar do _quarto.yml. -->
+
+::: {.rtx-hero}
+[Pesquisa · Eletrônica de potência]{.rtx-eyebrow}
+
+# Conversores CC-CC {.unnumbered .unlisted}
+
+Modelagem, identificação e controle de conversores CC-CC — Buck, Boost e Buck-Boost —, da simulação ao
+firmware na plataforma LAUNCHXL-F28379D.
+
+[Prof. Dr. Raphael Teixeira · UFPA, Campus de Tucuruí]{.rtx-meta}
+
+::: {.rtx-acoes}
+[Conversor Buck](#buck){.rtx-btn .rtx-btn-primario} [Controle RST](#buck-rst){.rtx-btn} [IC Buck, Boost e Buck-Boost](#cc2cc){.rtx-btn} [GitHub](https://github.com/raphateixeira/ConversoresCCCC){.rtx-btn}
+:::
+:::
+
+Vinculado ao projeto de pesquisa *Identificação, Estimação e Controle Baseados em Dados e
+Inteligência Computacional Aplicados a Conversores de Potência e Acionamentos Elétricos*. Três trilhas
+no mesmo repositório: o Buck da fonte CC controlada (IC do Kauã), a trilha de apresentações do controle
+RST e a IC do Luiz Felipe sobre Buck, Boost e Buck-Boost.
+
+
+## Conversor Buck {#buck}
+
+Fonte CC controlada baseada em conversor Buck (30 V → 10 V, chave única e diodo): a LaunchPad
+comanda a razão cíclica pelo PWM e mede a tensão de saída no ADC. Iniciação científica de
+**Kauã dos Santos Oliveira** — [plano de trabalho](Buck/Plano/PlanoIC01.qmd).
+
+### Modelagem e projeto
+
+* [Modelagem simbólica do conversor Buck](Buck/Modelagem/ModelagemBuck.ipynb) — dedução das equações de espaço de estados via `sympy` (notebook).
+* [Apresentação — Modelagem simbólica](Buck/Modelagem/Apresentacao.qmd) — a mesma dedução em slides, com o código Python executado ao vivo (modos de chaveamento, SSA, pequenos sinais e verificação simbólica).
+* [Apresentação — Modelagem e pequenos sinais](Buck/Apresentacao/Apresentacao.qmd) — versão narrativa: motivação, modelo médio, pequenos sinais e revisão da literatura.
+* [Apresentação — Projeto da fonte CC controlada](Buck/FonteControlada/Apresentacao.qmd) — dimensionamento da ponte retificadora + Buck e conferência projeto × simulação (script [`FonteControlada.m`](https://github.com/raphateixeira/ConversoresCCCC/blob/main/Buck/FonteControlada/FonteControlada.m)).
+
+### Ensaios na bancada
+
+* [Identificação do conversor Buck](Buck/Ensaios/IdentificacaoBuckPRBS/index.qmd) — escolha de $T_s$ e da duração do bit da PRBS, identificação ARX(2,2,2) e validação, simuladas em MATLAB.
+* [Buck num braço do inversor GaN](Buck/Ensaios/BuckBracoInversor/index.qmd) — o braço A do BOOSTXL-3PHGANINV como buck (chave de baixo aberta): projeto de L, C e R (2,2 mH, 47 µF, 15 Ω a 20 V), medidas com os sensores da placa, ensaio com PRBS simulado e ARX (mínimos quadrados × Steiglitz–McBride).
+* [Conversores CC-CC na placa do inversor](Buck/Ensaios/ConversoresCCPlacaGaN/index.qmd) — plano para a IC do Luiz Felipe ([IC do Luiz](#cc2cc)): topologias com os três braços do BOOSTXL-3PHGANINV (boost, intercalado, carga ativa que recicla energia, buck-boost em cascata, ponte H), as ideias do inversor levadas ao CC-CC, RST e sintonia por dados (VRFT), quando o LPV faz sentido (boost: zero no semiplano direito móvel), preditivo e uma trilha com apostas para artigo.
+* Projeto do controlador PI (`Buck/Ensaios/ControleBuck/analise/projeto_pi.m`) — em preparação.
+
+::: {.callout-note appearance="simple"}
+Etapas 3–8 do plano (simulação Simulink, bancada, identificação, controladores PI/PI tipo 2/MPC,
+testes embarcados e redação final) entram aqui conforme o andamento da IC.
+:::
+
+### Firmware {#firmware-buck}
+
+Projetos do Code Composer Studio em `Buck/Firmware/` (descompactar o `.zip`, abrir a pasta com
+*File → Open Folder* e fazer *Clean* + *Rebuild*). A placa e o primeiro projeto no CCS estão na
+[nota da LaunchPad](https://raphateixeira.github.io/ProjetosCCS/Notas/Nota01LaunchPadF28379D.html).
+
+| Projeto | Ensaio | Código |
+|---|---|---|
+| `BK01Degrau` | malha aberta: rampa até 10 V e onda quadrada 10 ↔ 12 V, PWM de 20 kHz, $T_s$ = 50 µs | [.zip](downloads/BK01Degrau.zip) · [GitHub](https://github.com/raphateixeira/ConversoresCCCC/tree/main/Buck/Firmware/BK01Degrau) |
+| `PWM_prbs` | malha aberta: PRBS de 9 bits na razão cíclica, $T_b$ = 200 µs, $T_s$ = 50 µs | [.zip](downloads/PWM_prbs.zip) · [GitHub](https://github.com/raphateixeira/ConversoresCCCC/tree/main/Buck/Firmware/PWM_prbs) |
+| `BK02IdentificacaoGaN` | buck no braço A do BOOSTXL-3PHGANINV: PRBS na razão cíclica, média síncrona, chave de baixo aberta ou síncrona (não testado na placa) | [.zip](downloads/BK02IdentificacaoGaN.zip) · [GitHub](https://github.com/raphateixeira/ConversoresCCCC/tree/main/Buck/Firmware/BK02IdentificacaoGaN) |
+
+## Controle RST do Buck {#buck-rst}
+
+Trilha de apresentações revealjs, na ordem de estudo: do modelo médio à comparação entre PI e RST no
+mesmo conversor. Os decks são **esqueletos** (valores e figuras a preencher).
+
+```{=html}
+<div class="categoria-grid">
+<a class="categoria-card" href="BuckRST/00Apresentacao/00Apresentacao.html"><h3>00 · Buck</h3><p>Estrutura do conversor Buck</p></a>
+<a class="categoria-card" href="BuckRST/01ModeloMedio/01ModeloMedio.html"><h3>01 · Buck</h3><p>Modelo médio</p></a>
+<a class="categoria-card" href="BuckRST/02Parametrizacao/02Parametrizacao.html"><h3>02 · Buck</h3><p>Parametrização</p></a>
+<a class="categoria-card" href="BuckRST/03MalhaAberta/03MalhaAberta.html"><h3>03 · Buck</h3><p>Ensaios em malha aberta</p></a>
+<a class="categoria-card" href="BuckRST/04Identificacao/04Identificacao.html"><h3>04 · Buck</h3><p>Identificação de sistemas</p></a>
+<a class="categoria-card" href="BuckRST/05ControlePI/05ControlePI.html"><h3>05 · Buck</h3><p>Controle PI (modelo ARX identificado)</p></a>
+<a class="categoria-card" href="BuckRST/06ControleRST/06ControleRST.html"><h3>06 · Buck</h3><p>Controle RST</p></a>
+</div>
+```
+
+Códigos MATLAB em `BuckRST/matlab/`, dados dos ensaios em `BuckRST/dados/` e figuras em `BuckRST/imgs/`.
+
+## IC: Buck, Boost e Buck-Boost {#cc2cc}
+
+Iniciação científica de **Luiz Felipe Souza de Lima Silva** (ex-repositório `ControleCC2CC`):
+*Identificação e Controle Clássico Linear e Baseado em Dados de Conversores CC-CC Buck, Boost e
+Buck-Boost*, com a LAUNCHXL-F28379D, a BOOSTXL-BUCKCONV e gate drivers DRV8323RS/DRV8320RS.
+
+* [Plano de trabalho](CC2CC/Plano/PlanoIC02.qmd) — objetivos, metodologia (8 etapas) e cronograma de 12 meses ([PDF assinado](CC2CC/Plano/PlanoIC02.pdf)).
+* [Conversores CC-CC na placa do inversor](Buck/Ensaios/ConversoresCCPlacaGaN/index.qmd) — proposta de bancada reconfigurável com os três braços do BOOSTXL-3PHGANINV.
+* [Identificação de motor-gerador](CC2CC/IdentificacaoMotorGerador/Motor%20Gerador%20Indentifica%C3%A7%C3%A3o.ipynb) — trabalho exploratório anterior ao plano (ARX por mínimos quadrados).
+* Etapas do plano: `CC2CC/Fundamentacao`, `Bancada`, `Modelagem`, `Identificacao`, `Controle` (ainda não iniciadas).
+
+## Referências
+
+::: {.callout-note collapse="true" appearance="simple"}
+## Conversor Buck
+
+* Dilger (2018) — *Desenvolvimento de uma Fonte Chaveada para Uso em Laboratório de Graduação* (TCC, UTFPR).
+* Erickson, R. W.; Maksimović, D. *Fundamentals of Power Electronics*. 2ª ed. Springer, 2001.
+:::
+
+## Relacionados
+
+* [ConversoresPotencia](https://raphateixeira.github.io/ConversoresPotencia/) — inversor trifásico e DFIG (o Buck morava lá até 2026-11-25).
+* [ProjetosCCS](https://raphateixeira.github.io/ProjetosCCS/) — a placa LAUNCHXL-F28379D (primeiro projeto no CCS, ADC/DAC).
+* [DeePC](https://raphateixeira.github.io/DeePC/) — DeePC/SPC; [Notas](https://raphateixeira.github.io/Notas/#controle-dados) — Koopman, SINDy e RL.

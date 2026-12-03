@@ -1,0 +1,44 @@
+---
+title: "Controle PI sobre o modelo ARX"
+subtitle: "Buck RST · 05 — projeto, simulação e ensaio"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+lang: pt-BR
+format:
+  revealjs:
+    include-in-header: ../_comum/_mathjax.html
+    theme: [simple, ../../TemaRTx.scss]
+    transition: fade
+    slide-number: true
+    width: 1600
+    height: 900
+    center: false
+    title-slide-attributes:
+      data-background-image: "../_comum/imgs/ufpa-colorido.png"
+      data-background-size: "84px"
+      data-background-position: "top 45px center"
+---
+
+## Onde estamos {.small-slide}
+
+Temos o ARX identificado (04). Projetamos um **PI digital** sobre ele — a referência de desempenho para o RST.
+
+## Projeto {.small-slide}
+
+$$
+C_\text{PI}(q^{-1}) = K_p + \frac{K_i\,T_s}{1 - q^{-1}}
+$$
+
+- Sintonia por alocação de pólos ou pelo modelo ARX (especificação: $t_s$, sobressinal) — _a definir_.
+- Anti-windup e saturação de $d \in [0, d_\text{max}]$.
+
+## Resultados {.small-slide}
+
+<!-- TODO: simulação × ensaio; rastreamento de referência e rejeição de perturbação de carga -->
+
+## Resumo e próxima {.small-slide}
+
+- PI: simples, mas com um só grau de liberdade para seguir referência e rejeitar perturbação.
+- **Próxima (06):** o RST, com dois graus de liberdade.
+
+{{< include ../_comum/_encerramento.qmd >}}

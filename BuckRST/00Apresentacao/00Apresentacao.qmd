@@ -1,0 +1,53 @@
+---
+title: "Conversor Buck: estrutura"
+subtitle: "Buck RST · 00 — o que é, como funciona e o que vamos controlar"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+lang: pt-BR
+format:
+  revealjs:
+    include-in-header: ../_comum/_mathjax.html
+    theme: [simple, ../../TemaRTx.scss]
+    transition: fade
+    slide-number: true
+    width: 1600
+    height: 900
+    center: false
+    title-slide-attributes:
+      data-background-image: "../_comum/imgs/ufpa-colorido.png"
+      data-background-size: "84px"
+      data-background-position: "top 45px center"
+---
+
+## O que vamos fazer {.small-slide}
+
+Controlar a **tensão de saída** de um conversor Buck CC-CC, do modelo ao controlador:
+
+1. Estrutura e funcionamento (esta apresentação)
+2. Modelo médio · 3. Parametrização · 4. Ensaios em malha aberta
+5. Identificação de sistemas (ARX) · 6. Controle PI · 7. Controle RST
+
+## Estrutura do conversor Buck {.small-slide}
+
+- Fonte $V_\text{in}$, chave $S$ (MOSFET) e diodo (ou chave síncrona), indutor $L$, capacitor $C$ e carga $R$.
+- Chave comandada por PWM com razão cíclica $d$ e frequência $f_s$.
+- Conversor **abaixador**: $V_o = d\,V_\text{in}$ em condução contínua (MCC).
+
+<!-- TODO: figura do circuito (imgs/buck_circuito.png) -->
+
+## Etapas de operação {.small-slide}
+
+| Etapa | Chave | Diodo | Tensão no indutor |
+|---|---|---|---|
+| 1 ($dT_s$) | ligada | bloqueado | $V_\text{in} - v_o$ |
+| 2 ($(1-d)T_s$) | desligada | conduz | $-v_o$ |
+
+- Balanço volt-segundo: $\langle v_L \rangle = 0 \Rightarrow V_o = d\,V_\text{in}$.
+- Ondulação de corrente: $\Delta i_L = \dfrac{(V_\text{in}-V_o)\,d}{L f_s}$.
+
+## Resumo e próxima {.small-slide}
+
+- O Buck é um sistema **chaveado**, mas, para o controle, interessa o comportamento médio.
+- **Próxima (01):** o modelo médio e o modelo de pequenos sinais.
+
+{{< include ../_comum/_encerramento.qmd >}}

@@ -1,0 +1,105 @@
+project:
+  type: website
+  output-dir: _site
+  pre-render: scripts/empacota_projetos.py   # downloads/<Projeto>.zip de cada projeto do CCS
+  resources:
+    - downloads/*.zip
+  render:
+    - index.qmd
+    # Conversor Buck (ex-ConversoresPotencia/Buck, ex-ControleBuck + ensaios/firmware do ProjetosCCS)
+    - Buck/Plano/PlanoIC01.qmd
+    - Buck/Modelagem/ModelagemBuck.ipynb
+    - Buck/Modelagem/Apresentacao.qmd
+    - Buck/Apresentacao/Apresentacao.qmd
+    - Buck/FonteControlada/Apresentacao.qmd
+    - Buck/Ensaios/*/index.qmd
+    # Controle RST do Buck (ex-ControleBuckRST)
+    - BuckRST/0[0-6][A-Z]*/0[0-6][A-Z]*.qmd
+    # IC Buck, Boost e Buck-Boost (ex-ControleCC2CC)
+    - CC2CC/Plano/PlanoIC02.qmd
+    - "CC2CC/IdentificacaoMotorGerador/Motor Gerador Indentificação.ipynb"
+
+execute:
+  freeze: auto
+
+website:
+  title: "Conversores CC-CC"
+  description: "Modelagem, identificação e controle de conversores CC-CC — Prof. Dr. Raphael Teixeira (UFPA-CAMTUC-FEE)"
+  site-url: https://raphateixeira.github.io/ConversoresCCCC/
+  repo-url: https://github.com/raphateixeira/ConversoresCCCC
+  reader-mode: true
+  navbar:
+    background: "#FFFFFF"
+    foreground: "#0F1B33"
+    title: "Conversores CC-CC"
+    left:
+      - text: "Início"
+        href: https://raphateixeira.github.io/index.html
+      - text: "Conversores CC-CC"
+        href: index.qmd
+    right:
+      - text: "Conversor Buck"
+        menu:
+          - text: "Visão geral"
+            href: index.qmd#buck
+          - text: "Plano de trabalho (IC)"
+            href: Buck/Plano/PlanoIC01.qmd
+          - text: "---"
+          - text: "Modelagem simbólica (notebook)"
+            href: Buck/Modelagem/ModelagemBuck.ipynb
+          - text: "Modelagem simbólica (slides)"
+            href: Buck/Modelagem/Apresentacao.qmd
+          - text: "Modelagem e pequenos sinais"
+            href: Buck/Apresentacao/Apresentacao.qmd
+          - text: "Projeto da fonte CC controlada"
+            href: Buck/FonteControlada/Apresentacao.qmd
+          - text: "---"
+          - text: "Identificação do conversor (ensaio)"
+            href: Buck/Ensaios/IdentificacaoBuckPRBS/index.qmd
+          - text: "Buck num braço do inversor GaN (ARX)"
+            href: Buck/Ensaios/BuckBracoInversor/index.qmd
+          - text: "Conversores CC-CC na placa GaN (plano do Luiz)"
+            href: Buck/Ensaios/ConversoresCCPlacaGaN/index.qmd
+          - text: "Firmware"
+            href: index.qmd#firmware-buck
+      - text: "Controle RST"
+        menu:
+          - text: "Visão geral"
+            href: index.qmd#buck-rst
+          - text: "00 · Estrutura"
+            href: BuckRST/00Apresentacao/00Apresentacao.qmd
+          - text: "01 · Modelo médio"
+            href: BuckRST/01ModeloMedio/01ModeloMedio.qmd
+          - text: "02 · Parametrização"
+            href: BuckRST/02Parametrizacao/02Parametrizacao.qmd
+          - text: "03 · Malha aberta"
+            href: BuckRST/03MalhaAberta/03MalhaAberta.qmd
+          - text: "04 · Identificação"
+            href: BuckRST/04Identificacao/04Identificacao.qmd
+          - text: "05 · Controle PI"
+            href: BuckRST/05ControlePI/05ControlePI.qmd
+          - text: "06 · Controle RST"
+            href: BuckRST/06ControleRST/06ControleRST.qmd
+      - text: "IC Buck/Boost/Buck-Boost"
+        menu:
+          - text: "Visão geral"
+            href: index.qmd#cc2cc
+          - text: "Plano de trabalho"
+            href: CC2CC/Plano/PlanoIC02.qmd
+          - text: "Motor-gerador (identificação)"
+            href: "CC2CC/IdentificacaoMotorGerador/Motor Gerador Indentificação.ipynb"
+      - icon: github
+        href: https://github.com/raphateixeira/ConversoresCCCC
+        aria-label: Repositório no GitHub
+  page-footer:
+    border: false
+    center: "©2026 Prof. Dr. Raphael Teixeira — UFPA-CAMTUC-FEE"
+
+format:
+  html:
+    theme: [cosmo, TemaRTx.scss]
+    lang: pt-BR
+    toc: true
+    toc-depth: 3
+    code-copy: true
+    fig-align: center

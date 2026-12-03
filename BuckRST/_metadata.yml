@@ -1,0 +1,3 @@
+# Bibliografia da trilha RST (antes no _quarto.yml do ControleBuckRST)
+bibliography: _comum/Referencias.bib
+csl: _comum/apa.csl

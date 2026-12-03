@@ -1,0 +1,52 @@
+---
+title: "Controle RST"
+subtitle: "Buck RST · 06 — alocação de pólos com dois graus de liberdade"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+lang: pt-BR
+format:
+  revealjs:
+    include-in-header: ../_comum/_mathjax.html
+    theme: [simple, ../../TemaRTx.scss]
+    transition: fade
+    slide-number: true
+    width: 1600
+    height: 900
+    center: false
+    title-slide-attributes:
+      data-background-image: "../_comum/imgs/ufpa-colorido.png"
+      data-background-size: "84px"
+      data-background-position: "top 45px center"
+---
+
+## Onde estamos {.small-slide}
+
+O PI (05) é o ponto de comparação. O **RST** generaliza o controlador e separa rastreamento e regulação.
+
+## Estrutura RST {.small-slide}
+
+$$
+R(q^{-1})\,u(k) = T(q^{-1})\,y^*(k) - S(q^{-1})\,y(k)
+$$
+
+- Malha fechada: $\dfrac{y}{y^*} = \dfrac{q^{-d} B\,T}{A R + q^{-d} B\,S}$.
+- $R, S$ definem a **regulação** (rejeição de perturbação); $T$ define o **rastreamento**.
+
+## Projeto por alocação de pólos {.small-slide}
+
+Equação diofantina: $A R + q^{-d} B S = A_m A_o$
+
+- $A_m$: dinâmica de rastreamento desejada; $A_o$: dinâmica do observador (rejeição).
+- Integrador em $R$ ($R = (1 - q^{-1})R'$) para erro nulo em regime.
+- $T = A_o\, B_m / B(1)$ (ganho estático unitário).
+
+## Resultados e comparação com o PI {.small-slide}
+
+<!-- TODO: tabela PI × RST: t_s, sobressinal, esforço de controle, rejeição de perturbação -->
+
+## Resumo {.small-slide}
+
+- RST sobre o ARX identificado: especificações atendidas por projeto, com 2 graus de liberdade.
+- **Trabalhos futuros:** firmware no C2000, robustez a variação de carga, comparação com DeePC.
+
+{{< include ../_comum/_encerramento.qmd >}}
