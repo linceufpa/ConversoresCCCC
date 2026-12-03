@@ -2,8 +2,8 @@
 
 `ConversoresCCCC` (criado em 2026-11-25) junta tudo de conversor CC-CC: `Buck/` (saiu de `ConversoresPotencia`, com
 histórico), `CC2CC/` (ex-`ControleCC2CC`, com histórico; IC com colaborador externo) e `BuckRST/` (ex-`ControleBuckRST`,
-sem histórico, esqueletos de decks). Remoto GitHub **ainda não criado**; os repositórios antigos continuam em `GitRTx/`
-até o usuário aprovar apagá-los/arquivá-los.
+sem histórico, esqueletos de decks). Público no GitHub desde 2026-12-03 (Pages). É o **único** repositório de CC-CC: `ControleBuckRST` (só local) foi
+para a Lixeira e `ControleCC2CC` foi excluído do GitHub em 2026-12-03 (histórico preservado aqui); não recriá-los.
 
 - Um único projeto Quarto na raiz: **não criar `_quarto.yml` em subpastas**. Páginas novas entram em `project.render` e no menu.
 - **Uma só página índice** (`index.qmd`), seções `#buck`, `#firmware-buck`, `#buck-rst`, `#cc2cc`.
