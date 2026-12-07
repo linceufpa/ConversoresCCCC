@@ -1,0 +1,506 @@
+---
+title: "Identificação ARX e OE e projeto de controladores PI e RST para um conversor Buck"
+subtitle: "Detalhamento matemático, análise de polos e zeros e resultados experimentais"
+author: "Prof. Dr. Raphael Teixeira — Faculdade de Engenharia Elétrica, UFPA/Campus Tucuruí"
+date: 2026-11-25
+date-format: "DD/MM/YYYY"
+lang: pt-BR
+format:
+  pdf:
+    pdf-engine: lualatex
+    documentclass: article
+    papersize: a4
+    fontsize: 11pt
+    geometry: [margin=2.3cm]
+    number-sections: true
+    toc: true
+    toc-depth: 2
+    colorlinks: true
+    fig-pos: "H"
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{float}
+        \allowdisplaybreaks
+crossref:
+  eq-prefix: "Eq."
+---
+
+# Introdução e notação
+
+Este relatório reúne a formulação matemática e os resultados de dois procedimentos aplicados a um conversor Buck assíncrono montado no braço A da placa BOOSTXL‑3PHGANINV e controlado pela LaunchPad F28379D:
+
+1. **identificação** de modelos discretos da razão cíclica $d$ para a tensão de saída $v_o$, com as estruturas ARX e OE (*Output Error*);
+2. **projeto e ensaio** de dois controladores, um PI e um RST, feitos exclusivamente a partir do modelo OE.
+
+**Sistema.** $V_s = 30$ V, $L = 470\,\mu$H, $C = 41{,}7\,\mu$F, $R = 10\ \Omega$, frequência de chaveamento $F_s = 20$ kHz. A chave superior chaveia e a inferior fica aberta, de modo que a roda livre ocorre pela condução reversa do transistor GaN. O ponto de operação é $d_0 = 0{,}30$, com $V_o \approx 6{,}3$ V medido com multímetro.
+
+**Amostragem e atraso.** O ADC é disparado uma vez por período ($T_s = 50\,\mu$s), no início do período. O comparador do PWM (CMPA) é atualizado em registro‑sombra e só passa a valer no início do período seguinte. Assim, o duty $u_k$ calculado depois da amostra $y_k$ só afeta a saída a partir de $y_{k+2}$, ou seja, há um **atraso de duas amostras** ($n_k = 2$).
+
+**Notação.** $q^{-1}$ é o operador de atraso ($q^{-1}x_k = x_{k-1}$). Um polinômio $A(q^{-1}) = 1 + a_1q^{-1} + \dots + a_{n_a}q^{-n_a}$ é representado pelos coeficientes em potências crescentes de $q^{-1}$. Seus polos e zeros são as raízes em $z$ do polinômio correspondente. Os modelos usam **variáveis em desvio**: $u_k = d_k - \bar d$ e $y_k = v_{o,k} - \bar v_o$.
+
+**Índice de ajuste.** Para comparar uma saída simulada $\hat y$ com a medida $y$:
+$$
+\text{FIT} = 100\left(1 - \frac{\lVert y - \hat y\rVert_2}{\lVert y - \bar y\rVert_2}\right)\ [\%].
+$$ {#eq-fit}
+
+**Polos equivalentes em tempo contínuo.** Um polo discreto $z$ corresponde a $s = \ln(z)/T_s$. Disso saem a frequência natural $\omega_n = |s|$, a frequência $f_n = \omega_n/2\pi$ e o amortecimento $\zeta = -\operatorname{Re}(s)/|s|$.
+
+# Estruturas de modelo
+
+As duas estruturas usadas são casos particulares da família geral de modelos lineares [@ljung1999]:
+$$
+A(q^{-1})\,y_k = q^{-n_k}\,\frac{B(q^{-1})}{F(q^{-1})}\,u_k + \frac{C(q^{-1})}{D(q^{-1})}\,e_k ,
+$$ {#eq-geral}
+em que $e_k$ é ruído branco e $B(q^{-1}) = b_0 + b_1q^{-1} + \dots + b_{n_b-1}q^{-n_b+1}$.
+
+| Estrutura | Polinômios livres | Modelo | Onde entra o ruído |
+|:--|:--|:--|:--|
+| **ARX** | $A$, $B$ ($C=D=F=1$) | $A\,y_k = q^{-n_k}B\,u_k + e_k$ | filtrado por $1/A$: $y = \frac{q^{-n_k}B}{A}u + \frac{1}{A}e$ |
+| **OE** | $B$, $F$ ($A=C=D=1$) | $y_k = q^{-n_k}\frac{B}{F}u_k + e_k$ | somado diretamente na saída |
+
+: Estruturas ARX e OE {#tbl-estruturas}
+
+No ARX, o ruído passa pela mesma dinâmica $1/A$ da planta; a hipótese é de uma perturbação que age **dentro** do sistema. No OE, a planta $B/F$ produz uma saída "limpa" $x_k$, e o ruído soma‑se na **medição**. No conversor, a principal fonte de ruído é a medição pelo ADC, o que favorece o OE.
+
+# Identificação ARX: mínimos quadrados
+
+## Forma de regressão
+
+O modelo ARX pode ser escrito como uma regressão linear nos parâmetros:
+$$
+y_k = \varphi_k^{\top}\theta + e_k ,
+$$ {#eq-arx-reg}
+com o vetor de regressores e o vetor de parâmetros
+$$
+\varphi_k = \begin{bmatrix} -y_{k-1} & \cdots & -y_{k-n_a} & u_{k-n_k} & \cdots & u_{k-n_k-n_b+1}\end{bmatrix}^{\top},\qquad
+\theta = \begin{bmatrix} a_1 & \cdots & a_{n_a} & b_0 & \cdots & b_{n_b-1}\end{bmatrix}^{\top}.
+$$
+O preditor de um passo à frente, $\hat y_{k|k-1} = \varphi_k^{\top}\theta$, usa as saídas **medidas** no passado e é **linear** em $\theta$.
+
+## Solução por mínimos quadrados
+
+Minimizando $J(\theta) = \sum_{k} (y_k - \varphi_k^{\top}\theta)^2$, a condição $\partial J/\partial\theta = 0$ leva às equações normais:
+$$
+\Big(\sum_k \varphi_k\varphi_k^{\top}\Big)\,\hat\theta = \sum_k \varphi_k\,y_k
+\quad\Longleftrightarrow\quad
+\hat\theta = (\Phi^{\top}\Phi)^{-1}\Phi^{\top}Y ,
+$$ {#eq-mq}
+em que $\Phi$ empilha os $\varphi_k^{\top}$ e $Y$ empilha os $y_k$. A solução é fechada e única desde que $\Phi^{\top}\Phi$ seja inversível. Isso exige uma entrada persistentemente excitante, papel do PRBS.
+
+## Consistência e viés com ruído de medição
+
+Seja $\theta_0$ o parâmetro verdadeiro. Substituindo $Y = \Phi\theta_0 + E$ na @eq-mq:
+$$
+\hat\theta - \theta_0 = \Big(\tfrac{1}{N}\Phi^{\top}\Phi\Big)^{-1}\tfrac{1}{N}\sum_k \varphi_k\,e_k
+\;\xrightarrow{N\to\infty}\; R_\varphi^{-1}\,\mathbb E[\varphi_k e_k].
+$$ {#eq-vies}
+O estimador é consistente apenas se $\mathbb E[\varphi_k e_k] = 0$, isto é, se o erro de equação for branco e não correlacionado com os regressores.
+
+Suponha agora que o sistema real seja do tipo OE, com ruído branco de medição $v_k$ de variância $\sigma^2$:
+$$
+y_k = q^{-n_k}\frac{B}{F}u_k + v_k
+\quad\Rightarrow\quad
+F\,y_k = q^{-n_k}B\,u_k + \underbrace{F(q^{-1})\,v_k}_{e_k} .
+$$
+O erro de equação $e_k = v_k + f_1v_{k-1} + f_2v_{k-2} + \dots$ **não é branco**. Como $y_{k-1}$ contém $v_{k-1}$, vale $\mathbb E[(-y_{k-1})\,e_k] = -f_1\sigma^2 \neq 0$. Pela @eq-vies, o estimador ARX fica **enviesado**.
+
+O viés aumenta quando os polos estão perto de $z = 1$ (amostragem rápida em relação à dinâmica). Nesse caso, $|A(e^{j\omega})|$ é grande em alta frequência e amplifica o ruído no erro de equação: no ensaio simulado, $|A(e^{j\pi})| \approx 5{,}2$.
+
+## Predição de um passo $\times$ simulação livre
+
+O ARX minimiza o erro de **predição de um passo**, que sempre usa o $y$ medido. Para projetar um controlador, porém, interessa a **simulação livre**, em que o modelo roda só com a entrada. A @fig-pred-sim mostra a diferença em dados simulados: o mesmo ARX acerta 97 % na predição de um passo e apenas 75 % em simulação livre.
+
+![ARX: predição de um passo $\times$ simulação livre (ensaio simulado).](imgs/pred_vs_sim.png){#fig-pred-sim width=90%}
+
+# Identificação OE: erro de predição não linear
+
+## Preditor e função custo
+
+No OE, o preditor ótimo é a própria **simulação** do modelo:
+$$
+\hat y_k(\theta) = \hat x_k(\theta),\qquad
+\hat x_k = -\sum_{i=1}^{n_f} f_i\,\hat x_{k-i} + \sum_{j=0}^{n_b-1} b_j\,u_{k-n_k-j},
+$$ {#eq-oe-pred}
+com $\theta = [f_1\ \cdots\ f_{n_f}\ b_0\ \cdots\ b_{n_b-1}]^{\top}$. O critério é
+$$
+J(\theta) = \frac{1}{N}\sum_k \varepsilon_k^2(\theta),\qquad \varepsilon_k(\theta) = y_k - \hat x_k(\theta).
+$$ {#eq-oe-custo}
+Como $\hat x_{k-i}$ depende de $f_1,\dots,f_{n_f}$, o erro é **não linear** em $\theta$ e não existe solução fechada. Em compensação, se a planta pertence ao conjunto de modelos e $u$ é independente do ruído, o estimador OE é **consistente** mesmo com ruído colorido [@ljung1999].
+
+## Gradiente e Gauss–Newton / Levenberg–Marquardt
+
+O gradiente do preditor, $\psi_k = \partial\hat x_k/\partial\theta$, é obtido por filtragem com $1/F$:
+$$
+\frac{\partial \hat x_k}{\partial b_j} = \frac{1}{F(q^{-1})}\,u_{k-n_k-j},\qquad
+\frac{\partial \hat x_k}{\partial f_i} = -\frac{1}{F(q^{-1})}\,\hat x_{k-i}.
+$$ {#eq-oe-grad}
+A iteração de Levenberg–Marquardt é
+$$
+\theta^{(i+1)} = \theta^{(i)} + \Big(\sum_k \psi_k\psi_k^{\top} + \lambda I\Big)^{-1}\sum_k \psi_k\,\varepsilon_k(\theta^{(i)}),
+$$ {#eq-lm}
+em que $\lambda \ge 0$ regula o compromisso entre o passo de Gauss–Newton ($\lambda\to0$) e o de gradiente.
+
+## Inicialização: Steiglitz–McBride
+
+O problema é não convexo e exige um bom chute inicial. Ele é obtido em duas etapas:
+
+1. estima‑se um ARX (@eq-mq) e toma‑se $\hat F = A$, $\hat B = B$;
+2. aplica‑se a iteração de Steiglitz–McBride: filtram‑se entrada e saída por $1/\hat F$, $u^f_k = u_k/\hat F$ e $y^f_k = y_k/\hat F$, e reestima‑se um ARX.
+
+Na etapa 2,
+$$
+F\,y^f_k = q^{-n_k}B\,u^f_k + \frac{F}{\hat F}\,v_k .
+$$ {#eq-sm}
+À medida que $\hat F \to F$, o erro de equação se aproxima do ruído branco $v_k$ e o viés do mínimos quadrados desaparece. Após a convergência, o critério @eq-oe-custo é refinado pela @eq-lm. Durante as iterações, é preciso verificar que $F$ continua estável. No MATLAB o procedimento equivale a `oe(dados,[nb nf nk])`; no Python foi implementado com `scipy.optimize.least_squares`.
+
+# Ensaio e resultados de identificação
+
+## Calibração e curva estática
+
+Com um multímetro no capacitor de saída, a leitura do ADC foi calibrada:
+$$
+V_o = 6{,}51\,V_{\text{pino}} - 1{,}20\ \text{V}\quad (\text{erro} \le 0{,}035\ \text{V}),
+$$
+porque o fator nominal 10 do divisor não conferia com a placa. A curva estática medida é uma reta, $V_o = 28{,}0\,d - 2{,}11$, o que confirma a operação em CCM. Comparando‑a com o modelo médio com perdas,
+$$
+L\,\dot i_L = d\,V_s - (1-d)V_F - r\,i_L - v_o,\qquad C\,\dot v_o = i_L - \frac{v_o}{R},\qquad
+V_o = \frac{R}{R+r}\big[d(V_s+V_F) - V_F\big],
+$$ {#eq-medio}
+obtêm‑se $V_F \approx 2{,}44$ V e $r \approx 1{,}6\ \Omega$ (@fig-estatica).
+
+![Calibração e curva estática: multímetro, leitura antiga do ADC e patamares do ensaio PRBS.](imgs/curva_estatica.png){#fig-estatica width=80%}
+
+## Ensaio PRBS
+
+A entrada foi um PRBS de 10 bits (polinômio $[10\ 7\ 0]$, bit de 5 amostras $=250\,\mu$s) com amplitude $\pm 0{,}02$ em torno de $d_0$. Foram 1500 amostras: as 1000 primeiras para identificação e as 500 restantes para validação (@fig-dados-id). A amplitude de $\pm0{,}02$ foi escolhida para evitar a condução descontínua (DCM) nos transitórios, já que o buck assíncrono não admite corrente negativa no indutor.
+
+![Ensaio de identificação (leitura calibrada) e simulação chaveada com os parâmetros nominais.](imgs/real_Testeident_02_dados.png){#fig-dados-id width=90%}
+
+## Escolha de estrutura
+
+| $n_a$‑$n_b$‑$n_k$ | ARX: FIT | ARX: ganho DC | OE: FIT | OE: ganho DC |
+|:-:|:-:|:-:|:-:|:-:|
+| 2‑2‑1 | 75,7 % | 41,4 | 79,9 % | 35,3 |
+| 2‑2‑2 | 91,5 % | 32,0 | 94,4 % | 29,1 |
+| 3‑3‑1 | 92,5 % | 32,1 | 94,7 % | 29,3 |
+| **3‑3‑2** | 93,8 % | 30,8 | **94,7 %** | **29,7** |
+| 3‑3‑3 | 37,5 % | 14,4 | 69,8 % | 25,5 |
+| 4‑4‑2 | 94,3 % | 30,2 | 94,7 % | 29,8 |
+
+: FIT na validação (simulação livre) para várias estruturas. Para o OE, $n_a$ corresponde a $n_f$. Ganho estático pelos patamares do ensaio: 28,3; pelo multímetro: 28,0. {#tbl-estruturas-fit}
+
+O atraso $n_k = 2$ se confirma: com $n_k = 3$ o ajuste desaba. O ARX e o OE de ordem 3 têm ajustes próximos nos dados reais, porque a planta é bem amortecida e o ruído é baixo. Mesmo assim, o terceiro polo do ARX é espúrio, como mostra a seção seguinte.
+
+## Modelos identificados
+
+$$
+\text{OE: }\ G(q^{-1}) = \frac{q^{-2}\,(19{,}033 - 32{,}328\,q^{-1} + 13{,}795\,q^{-2})}{1 - 2{,}34035\,q^{-1} + 1{,}84864\,q^{-2} - 0{,}49146\,q^{-3}}
+$$ {#eq-oe-modelo}
+$$
+\text{ARX: }\ \frac{q^{-2}\,(19{,}493 - 10{,}836\,q^{-1} - 4{,}830\,q^{-2})}{1 - 1{,}15391\,q^{-1} + 0{,}06137\,q^{-2} + 0{,}21678\,q^{-3}}
+$$ {#eq-arx-modelo}
+
+O ganho estático do OE é $G(1) = B(1)/F(1) = 0{,}5002/0{,}01683 = 29{,}7$.
+
+| Modelo | Tipo | $z$ | $s$ [rad/s] | $f_n$ [Hz] | $\zeta$ |
+|:--|:--|:-:|:-:|:-:|:-:|
+| OE | polos | $0{,}8034 \pm j0{,}1566$ | $-4006 \pm j3850$ | 884 | 0,72 |
+| OE | polo | $0{,}7336$ | $-6196$ | 986 | 1 |
+| OE | zeros | $0{,}8493 \pm j0{,}0596$ | $-3219 \pm j1402$ | 559 | 0,92 |
+| ARX | polos | $0{,}7564 \pm j0{,}1791$ | $-5039 \pm j4650$ | 1091 | 0,74 |
+| ARX | polo | $-0{,}3588$ | — (eixo real negativo) | — | — |
+| ARX | zeros | $0{,}8480$; $-0{,}2922$ | — | — | — |
+
+: Polos e zeros dos modelos identificados (excluídos os dois zeros na origem devidos ao atraso). {#tbl-pz}
+
+O polo do ARX em $z = -0{,}36$ não tem equivalente contínuo, pois $\ln z$ é complexo com $\operatorname{Im}(s) = \pi/T_s$. Ele modela ruído de alta frequência, e não dinâmica física. No OE todos os polos são reais positivos ou pares complexos bem amortecidos (@fig-pz-planta). Os zeros do OE ficam próximos dos polos complexos, o que produz o salto inicial rápido seguido de sobressinal na resposta ao degrau (@fig-degrau-id).
+
+![Mapa de polos e zeros dos modelos OE e ARX e polos do modelo médio físico com as perdas medidas.](imgs/rel_pz_planta.png){#fig-pz-planta width=95%}
+
+![Detalhe do mapa de polos e zeros perto de $z = 1$.](imgs/rel_pz_planta_zoom.png){#fig-pz-zoom width=55%}
+
+![Resposta ao degrau ($\Delta d = 0{,}04$): estimativa não paramétrica (FIR), ARX, OE e modelos médios.](imgs/real_Testeident_02_degrau.png){#fig-degrau-id width=90%}
+
+A resposta estimada sem nenhuma estrutura, por um FIR de 80 coeficientes obtido por mínimos quadrados, coincide com o ARX e o OE. Isso confirma que o salto inicial está nos dados. O modelo médio com as perdas medidas acerta o ganho estático, mas responde cerca de duas vezes mais devagar. Esse descasamento entre o modelo físico e o identificado permanece em aberto: a suspeita é o caminho de medição até o ADCINA3.
+
+![Validação em simulação livre: medido $\times$ ARX $\times$ OE $\times$ modelos médios.](imgs/real_Testeident_02_validacao.png){#fig-val width=95%}
+
+# Fundamentos para o projeto
+
+Considere um controlador na forma geral RST,
+$$
+S(q^{-1})\,u_k = T(q^{-1})\,r_k - R(q^{-1})\,y_k ,
+$$ {#eq-rst}
+aplicado à planta $y = \dfrac{q^{-d}B}{A}u + p$, em que $p$ é uma perturbação de saída. A malha fechada é
+$$
+y_k = \frac{q^{-d}B\,T}{P}\,r_k + \underbrace{\frac{A\,S}{P}}_{S_{yp}}\,p_k ,
+\qquad
+P = A\,S + q^{-d}B\,R .
+$$ {#eq-mf}
+Os polos de malha fechada são as raízes de $P$. As funções de sensibilidade mais usadas são
+$$
+S_{yp} = \frac{AS}{P}\ (\text{perturbação}\to\text{saída}),\qquad
+S_{up} = -\frac{AR}{P}\ (\text{perturbação ou ruído de medição}\to\text{controle}).
+$$ {#eq-sens}
+
+**Margens.** Com a malha aberta $L(e^{j\omega}) = \dfrac{q^{-d}B\,R}{A\,S}\Big|_{q=e^{j\omega}}$, definem‑se:
+
+- **margem de fase:** $\text{MF} = 180^\circ + \angle L(e^{j\omega_c})$, com $|L(e^{j\omega_c})| = 1$;
+- **margem de ganho:** $\text{MG} = -20\log_{10}|L(e^{j\omega_{180}})|$, na frequência em que $\angle L = -180^\circ$;
+- **margem de módulo:** $\Delta M = \min_\omega |1 + L(e^{j\omega})| = 1/\lVert S_{yp}\rVert_\infty$, a distância mínima entre o diagrama de Nyquist e o ponto $-1$;
+- **margem de atraso:** $\Delta\tau = \text{MF}_{\text{rad}}/\omega_c$.
+
+A margem de módulo implica as demais: se $\Delta M \ge 0{,}5$, então $\text{MG} \ge 1/(1-\Delta M) = 6$ dB e $\text{MF} \ge 2\arcsin(\Delta M/2) \approx 29^\circ$ [@landau2006].
+
+**Metas comuns aos dois projetos:**
+
+- $\Delta M \ge 0{,}5$ e $\Delta\tau \ge T_s$ no modelo OE;
+- estabilidade com ARX do mesmo ensaio, OE de um ensaio anterior reescalado e OE com ganho $\times0{,}8$ e $\times1{,}2$;
+- duty limitado a $[0{,}10;\ 0{,}38]$, longe da DCM.
+
+# Projeto do controlador PI
+
+## Estrutura
+
+Com integração retangular (Euler para trás), o PI discreto é
+$$
+C(q^{-1}) = K_p + \frac{K_iT_s}{1 - q^{-1}} = \frac{q_0 + q_1q^{-1}}{1 - q^{-1}},
+\qquad q_0 = K_p + K_iT_s,\quad q_1 = -K_p .
+$$ {#eq-pi}
+Na forma incremental, ou de velocidade, ele fica
+$$
+u_k = u_{k-1} + q_0\,e_k + q_1\,e_{k-1},\qquad e_k = r_k - y_k .
+$$ {#eq-pi-inc}
+O PI é um RST com $S = 1 - q^{-1}$ e $R = T = q_0 + q_1q^{-1}$. Pela @eq-mf, o polinômio característico tem grau 5:
+$$
+P_{PI}(q^{-1}) = A(q^{-1})(1 - q^{-1}) + q^{-2}B(q^{-1})(q_0 + q_1q^{-1}).
+$$ {#eq-pi-car}
+**Anti‑windup:** na @eq-pi-inc, o $u_{k-1}$ armazenado é o valor **saturado**, de modo que o integrador não acumula erro enquanto o duty está no limite.
+
+## Por que o ganho proporcional é pequeno
+
+O modelo OE não atenua altas frequências: $|G(e^{j\pi})| \approx 11{,}5$ (21 dB em 10 kHz). A malha aberta em Nyquist vale $|L(e^{j\pi})| = |G(e^{j\pi})|\,|q_0 - q_1|/2$, e cresce com $K_p$. Um $K_p$ grande consome a margem de ganho e amplifica o ruído de medição no duty.
+
+## Procedimento e resultado
+
+Foi feita uma busca em grade em $(K_p, K_i)$, com $K_p \in [0;\,0{,}03]$ e $K_iT_s \in [10^{-4};\,0{,}05]$. Entre os pontos com $\text{MF} \ge 60^\circ$, $\text{MG} \ge 10$ dB e $\Delta M \ge 0{,}5$, escolheu‑se o de maior $K_i$, que dá a resposta mais rápida (@fig-pi-espaco).
+
+![Espaço de projeto do PI: margem de módulo (cores) e curvas‑limite das três restrições. A estrela marca o ponto escolhido.](imgs/rel_pi_espaco.png){#fig-pi-espaco width=80%}
+
+| Parâmetro | Valor | Margem | Valor |
+|:--|--:|:--|--:|
+| $K_p$ | 0,0060 | de fase | 60,3° |
+| $K_i$ | 126,2 s$^{-1}$ | de ganho | 10,9 dB |
+| $q_0$ | 0,0123096 | de módulo | 0,60 |
+| $q_1$ | $-$0,0060000 | de atraso | 3,06 $T_s$ (153 µs) |
+| | | cruzamento | 1,09 kHz |
+
+: Parâmetros e margens do PI no modelo OE. {#tbl-pi}
+
+## Polos e zeros de malha fechada
+
+$$
+P_{PI}(q^{-1}) = 1 - 3{,}34035q^{-1} + 4{,}42327q^{-2} - 2{,}85224q^{-3} + 0{,}85524q^{-4} - 0{,}08277q^{-5}
+$$
+
+| | $z$ | $f_n$ [Hz] | $\zeta$ |
+|:--|:-:|:-:|:-:|
+| polos | $0{,}7262 \pm j0{,}3501$ | 1586 | 0,43 |
+| polo | $0{,}8898$ | 372 | 1 |
+| polo | $0{,}8247$ | 614 | 1 |
+| polo | $0{,}1736$ | 5574 | 1 |
+| zeros de $y/r$ | $0{,}8493 \pm j0{,}0596$ (planta); $0{,}4874$ (PI: $z = -q_1/q_0$) | | |
+
+: Polos e zeros de malha fechada com o PI. {#tbl-pi-pz}
+
+O par rápido (1586 Hz, $\zeta = 0{,}43$) produz a subida rápida e um primeiro pico. O polo real lento em $z = 0{,}890$ (constante de tempo de 0,43 ms) fica perto dos zeros da planta e responde pela "cauda" lenta. Daí vem o **vale** característico logo após o degrau, visível tanto na simulação quanto no ensaio.
+
+# Projeto do controlador RST
+
+## Partes fixas e equação de Bézout
+
+Os polinômios do controlador são fatorados em uma parte fixa, imposta por especificação, e uma parte a calcular:
+$$
+S = H_S\,S',\quad H_S = 1 - q^{-1}\ (\text{integrador});\qquad
+R = H_R\,R',\quad H_R = 1 + q^{-1}\ (\text{zero em } z=-1).
+$$
+O integrador garante $S(1) = 0$ e, portanto, erro nulo em regime para referência e perturbação constantes. O zero em $z = -1$ garante $R(-1) = 0$: o controlador **não responde** a componentes em $f = 1/(2T_s) = 10$ kHz, pois $S_{up}(e^{j\pi}) = 0$ (@fig-sens).
+
+Escolhido o polinômio de malha fechada desejado $P$, a @eq-mf se torna a equação de Bézout
+$$
+\underbrace{A\,H_S}_{A'}\,S' + \underbrace{q^{-2}B\,H_R}_{B'}\,R' = P .
+$$ {#eq-bezout}
+Com $n_{A'} = 4$ e $n_{B'} = 5$ (contando os dois coeficientes nulos do atraso), a solução de grau mínimo tem $n_{S'} = n_{B'} - 1 = 4$, $n_{R'} = n_{A'} - 1 = 3$ e $n_P \le n_{A'} + n_{B'} - 1 = 8$. Igualando os coeficientes de $q^{0},\dots,q^{-8}$, obtém‑se o sistema linear $9\times9$ (matriz de Sylvester)
+$$
+\underbrace{\begin{bmatrix}
+a'_0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0\\
+a'_1 & a'_0 & 0 & 0 & 0 & 0 & 0 & 0 & 0\\
+a'_2 & a'_1 & a'_0 & 0 & 0 & b'_2 & 0 & 0 & 0\\
+a'_3 & a'_2 & a'_1 & a'_0 & 0 & b'_3 & b'_2 & 0 & 0\\
+a'_4 & a'_3 & a'_2 & a'_1 & a'_0 & b'_4 & b'_3 & b'_2 & 0\\
+0 & a'_4 & a'_3 & a'_2 & a'_1 & b'_5 & b'_4 & b'_3 & b'_2\\
+0 & 0 & a'_4 & a'_3 & a'_2 & 0 & b'_5 & b'_4 & b'_3\\
+0 & 0 & 0 & a'_4 & a'_3 & 0 & 0 & b'_5 & b'_4\\
+0 & 0 & 0 & 0 & a'_4 & 0 & 0 & 0 & b'_5
+\end{bmatrix}}_{M}
+\begin{bmatrix} s'_0 \\ s'_1 \\ s'_2 \\ s'_3 \\ s'_4 \\ r'_0 \\ r'_1 \\ r'_2 \\ r'_3 \end{bmatrix}
+=
+\begin{bmatrix} p_0 \\ p_1 \\ p_2 \\ p_3 \\ p_4 \\ p_5 \\ p_6 \\ p_7 \\ p_8 \end{bmatrix}
+$$ {#eq-sylvester}
+com 5 colunas deslocadas de $A'$ e 4 de $B'$; como $b'_0 = b'_1 = 0$ (atraso de duas amostras), as colunas de $B'$ começam em $b'_2$. A matriz é inversível porque $A'$ e $B'$ são coprimos: $A$ não tem raiz em $z=-1$ e $B(1) = 0{,}50 \neq 0$. O número de condição obtido foi $5{,}6\cdot10^5$, e o resíduo $\lVert A S + q^{-2}BR - P\rVert_\infty = 1{,}8\cdot10^{-15}$.
+
+## Escolha dos polos
+
+O polinômio desejado é o produto de três partes:
+$$
+P = \underbrace{(1 - 0{,}80258\,q^{-1})^2}_{\text{par dominante}}\cdot
+\underbrace{A(q^{-1})}_{\text{polos da planta}}\cdot
+\underbrace{(1 - 0{,}4\,q^{-1})^3}_{\text{auxiliares}} .
+$$ {#eq-p}
+
+- **Par dominante:** discretização de $s^2 + 2\zeta\omega_n s + \omega_n^2$ por $z = e^{sT_s}$, com $f_n = 700$ Hz e $\zeta = 1$. O resultado é um polo duplo em $z = e^{-\omega_nT_s} = e^{-2\pi\cdot700\cdot50\cdot10^{-6}} = 0{,}80258$.
+- **Polos da planta:** bem amortecidos ($|z| \approx 0{,}82$), foram mantidos.
+- **Polos auxiliares:** três em $z = 0{,}4$, para completar o grau 8 e melhorar a robustez.
+
+A escolha resultou de uma exploração com 63 combinações ($f_n$ de 300 a 1000 Hz, $\zeta$ de 0,8 a 1 e auxiliares em 0, 0,2 ou 0,4). Foram aceitas 43, as que atendiam às metas; adotou‑se a mais rápida com maior margem de atraso.
+$$
+\begin{aligned}
+P = {}& 1 - 5{,}14553q^{-1} + 11{,}4641q^{-2} - 14{,}42361q^{-3} + 11{,}19162q^{-4}\\
+& - 5{,}47603q^{-5} + 1{,}64799q^{-6} - 0{,}27866q^{-7} + 0{,}02026q^{-8}
+\end{aligned}
+$$
+
+## Solução e interpretação
+
+$$
+\begin{aligned}
+R &= 0{,}008414 - 0{,}011278q^{-1} - 0{,}004137q^{-2} + 0{,}011419q^{-3} - 0{,}004135q^{-4},\\
+S &= 1 - 2{,}80518q^{-1} + 2{,}89022q^{-2} - 1{,}49560q^{-3} + 0{,}56786q^{-4} - 0{,}15730q^{-5},\\
+T &= R(1) = 0{,}00028327 .
+\end{aligned}
+$$ {#eq-rst-sol}
+
+Como $A$ é fator de $P$ e $A$ e $B$ são coprimos, a @eq-bezout obriga $A$ a dividir $R'$. Como os dois têm grau 3, resulta
+$$
+R = r_0\,(1+q^{-1})\,A(q^{-1}),\qquad r_0 = 0{,}008414 ,
+$$
+o que foi conferido numericamente. Ou seja, **o RST cancela os polos da planta com zeros do controlador**, e a malha aberta se reduz a
+$$
+L = \frac{r_0\,q^{-2}B\,(1+q^{-1})}{(1-q^{-1})\,S'} .
+$$
+O cancelamento é aceitável porque os polos cancelados são estáveis e bem amortecidos. Uma perturbação de saída é rejeitada pela dinâmica $P_D\cdot(1-0{,}4q^{-1})^3$, pois $S_{yp} = AS/P$ não contém os polos de $A$. Já a resposta a uma perturbação na entrada ainda contém os polos da planta, que são rápidos ($\approx$ 1 ms).
+
+**Ganho estático.** Como $S(1) = 0$, vale $P(1) = B(1)R(1)$. Com $T = R(1) = P(1)/B(1)$, o ganho de $r$ para $y$ é unitário:
+$$
+\frac{y}{r} = \frac{R(1)\,q^{-2}B}{P},\qquad \frac{y}{r}\Big|_{z=1} = 1 .
+$$
+Como $T$ é constante, não há "chute" proporcional na referência; essa é a diferença em relação ao PI, em que $T = R$.
+
+| Margem | Valor |
+|:--|--:|
+| de fase | 54,0° |
+| de ganho | 8,5 dB |
+| de módulo | 0,59 |
+| de atraso | 3,09 $T_s$ (154 µs) |
+| cruzamento | 0,97 kHz |
+
+: Margens do RST no modelo OE. {#tbl-rst}
+
+## Implementação com anti‑windup
+
+Com $S = s_0 + q^{-1}S^*$ ($s_0 = 1$), a lei de controle é calculada com os valores **saturados** do passado:
+$$
+u_k = \frac{1}{s_0}\Big(T\,r_k - \sum_{i=0}^{4} r_i\,y_{k-i} - \sum_{i=1}^{5} s_i\,u^{\text{sat}}_{k-i}\Big),\qquad
+u^{\text{sat}}_k = \operatorname{sat}_{[0{,}10;\,0{,}38]}(u_k).
+$$ {#eq-rst-aw}
+No fechamento da malha, os históricos são inicializados com o duty e a tensão atuais e com $r = y$. Assim $T r - R(1)y = 0$ e, como $S(1)=0$, $u$ não salta. Em precisão simples (float32 no C28x), os polos de malha fechada não se alteram, e o código C, ligado ao modelo OE, reproduz a simulação do projeto com diferença de $3\cdot10^{-4}$ V, menor que 1 LSB do ADC.
+
+# Análise comparativa em simulação
+
+![Mapa de polos e zeros de malha fechada ($y/r$) com PI e com RST.](imgs/rel_pz_mf.png){#fig-pz-mf width=95%}
+
+Com o RST, os polos de malha fechada estão exatamente onde foram especificados: o par duplo em 0,803, os polos da planta e três polos em 0,4. Com o PI, os polos resultam do ajuste de apenas dois parâmetros, incluindo um par menos amortecido ($\zeta = 0{,}43$) e um polo lento (@fig-pz-mf).
+
+![Diagrama de Nyquist de $L(e^{j\omega})$. O círculo tracejado tem raio 0,5 e centro em $-1$.](imgs/rel_nyquist.png){#fig-nyquist width=60%}
+
+![Funções de sensibilidade $S_{yp}$ e $S_{up}$. O zero em Nyquist do RST anula $S_{up}$ em 10 kHz.](imgs/rel_sensibilidades.png){#fig-sens width=95%}
+
+Os picos de $|S_{yp}|$ são de 4,4 dB (PI) e 4,7 dB (RST), ambos abaixo do limite de 6 dB. Em 10 kHz, $|S_{up}|$ vale $-$41,6 dB com o PI e zero com o RST.
+
+![Resposta ao degrau de referência (+0,5 V) e esforço de controle, simulados no modelo OE.](imgs/rel_degrau_sim.png){#fig-degrau-sim width=95%}
+
+![Rejeição de uma perturbação em degrau de $-$0,3 V na saída.](imgs/rel_perturbacao.png){#fig-pert width=75%}
+
+| Planta | PI: $\Delta M$ | RST: $\Delta M$ |
+|:--|:-:|:-:|
+| OE do ensaio 2 (projeto) | 0,60 | 0,59 |
+| ARX do ensaio 2 | 0,60 | 0,58 |
+| OE do ensaio 1 (reescalado) | 0,62 | 0,62 |
+| OE, ganho $\times 0{,}8$ | 0,67 | 0,66 |
+| OE, ganho $\times 1{,}2$ | 0,54 | 0,51 |
+| Modelo médio físico atualizado | 0,26 | 0,29 |
+
+: Robustez: margem de módulo em cada planta alternativa. Os dois controladores são estáveis em todas. {#tbl-rob}
+
+# Resultados experimentais
+
+Os dois firmwares executaram o mesmo ensaio: partida em malha aberta, fechamento sem salto e degraus de referência de 6,3 V para 6,8 V e de volta, gravados a cada 50 µs.
+
+![PI na bancada: ensaio completo e detalhe dos degraus, medido $\times$ previsto pelo modelo OE.](imgs/mf_Dados_pi.png){#fig-pi-real width=95%}
+
+![RST na bancada: ensaio completo e detalhe dos degraus, medido $\times$ previsto pelo modelo OE.](imgs/mf_dados_rst.png){#fig-rst-real width=95%}
+
+![PI $\times$ RST medidos nos degraus de subida e de descida.](imgs/mf_comparacao.png){#fig-comp-real width=95%}
+
+| | PI medido | PI previsto | RST medido | RST previsto |
+|:--|:-:|:-:|:-:|:-:|
+| Subida (10–90 %) | 0,25 ms | 0,25 ms | 0,55 ms | 0,50 ms |
+| Sobressinal (subida / descida) | 0 / 0,4 % | 0 / 0 % | 3,8 / 3,2 % | 2,3 / 2,3 % |
+| Acomodação (5 %) | 0,95–1,0 ms | 1,0 ms | 0,85–0,9 ms | 0,8 ms |
+| Erro em regime | < 0,1 mV | 0 | 0,3 mV | 0 |
+| Ruído em $v_o$ (rms) | 5,7 mV | — | 7,1 mV | — |
+| FIT medido $\times$ previsto | **97,1 %** | | **96,7 %** | |
+
+: Métricas na janela de 2 ms após cada degrau, calculadas sobre o sinal suavizado (média de 5 amostras). {#tbl-exp}
+
+**Variação da planta entre os ensaios.** Para regular os mesmos 6,3 V, o PI usou duty 0,3006 e o RST 0,3312. O ganho $\Delta v_o/\Delta d$ medido caiu de 30,1 para 25,2. Pela @eq-medio com as perdas medidas, isso equivale a $V_s \approx 30{,}0$ V no ensaio do PI e $\approx 27{,}0$ V no do RST. Refazendo a previsão do RST com o ganho corrigido, a variação máxima do duty prevista passa de 0,0168 para 0,0199, contra 0,0201 medido, e o FIT sobe para 97,0 %. A malha fechada absorveu a variação de cerca de 16 %, que estava dentro do caso "ganho $\times0{,}8$" da @tbl-rob.
+
+# Conclusões
+
+- O modelo **OE 3‑3‑2**, identificado com PRBS de $\pm0{,}02$ e leitura calibrada, descreve a planta real (FIT de 94,7 %) com polos fisicamente plausíveis. O ARX, de ajuste semelhante, tem um polo espúrio em $z = -0{,}36$.
+- O atraso de duas amostras, previsto pela temporização do ADC e do PWM, foi confirmado pela identificação.
+- O **PI** foi projetado por busca em grade com restrições de margem; o **RST**, por alocação de polos com integrador e zero em Nyquist. Ambos têm $\Delta M \approx 0{,}6$ e margem de atraso de cerca de $3T_s$.
+- Os dois controladores, projetados só a partir do modelo identificado, funcionaram na primeira tentativa. A resposta medida coincidiu com a prevista (FIT de 97 %), com erro em regime nulo e ruído de cerca de 6–7 mV.
+- O PI responde mais rápido, mas com um vale explicado pelo polo lento de malha fechada perto dos zeros da planta. O RST é mais suave, permite escolher os polos diretamente e não responde ao ruído em 10 kHz. A acomodação é semelhante nos dois (cerca de 1 ms).
+- **Em aberto:** o modelo médio físico acerta o ganho estático, mas o sinal medido pelo ADC é cerca de duas vezes mais rápido. A verificação, com osciloscópio, do caminho até o ADCINA3 é o próximo passo.
+
+# Referências {.unnumbered}
+
+::: {#refs}
+:::
+
+---
+references:
+- id: ljung1999
+  type: book
+  author:
+    - family: Ljung
+      given: Lennart
+  title: "System Identification: Theory for the User"
+  edition: 2
+  publisher: Prentice Hall
+  issued:
+    year: 1999
+- id: landau2006
+  type: book
+  author:
+    - family: Landau
+      given: Ioan Doré
+    - family: Zito
+      given: Gianluca
+  title: "Digital Control Systems: Design, Identification and Implementation"
+  publisher: Springer
+  issued:
+    year: 2006
+---

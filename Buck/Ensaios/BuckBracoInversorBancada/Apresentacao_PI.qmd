@@ -1,0 +1,196 @@
+---
+title: "Controle PI do conversor Buck"
+subtitle: "Projeto sobre o modelo OE identificado e firmware na LaunchPad F28379D"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+format: rtx-revealjs
+---
+
+# Planta
+
+- Modelo OE
+- O que ele descreve
+
+## Modelo de projeto: OE 3‑3‑2 (ensaio 2) {.small-slide}
+
+$$
+G(z)=\frac{z^{-2}\,\big(19{,}033 - 32{,}328\,z^{-1} + 13{,}795\,z^{-2}\big)}{1 - 2{,}34035\,z^{-1} + 1{,}84864\,z^{-2} - 0{,}49146\,z^{-3}},\qquad T_s=50\,\mu\text{s}
+$$
+
+:::: {.columns}
+::: {.column width="42%"}
+| Grandeza | Valor |
+|:--|--:|
+| Ponto de operação | $d=0{,}30$, $V_o\approx 6{,}3$ V |
+| Ganho DC | 29,7 V |
+| Polos | 884 Hz, $\zeta=0{,}72$ |
+| Atraso | 2 amostras |
+
+Entrada: razão cíclica $d$. Saída: $v_o$ lido pelo ADC (calibrado). OE com PRBS ±0,02; ajuste de 94,7 %.
+:::
+::: {.column width="58%"}
+![](imgs/real_Testeident_02_degrau.png){.nostretch width=700}
+:::
+::::
+
+# Projeto
+
+- Estrutura
+- Critérios
+- Resultado
+
+## Estrutura do PI discreto {.small-slide}
+
+::: {.eqx}
+$$
+\eq{a}{u_k} = \eq{b}{u_{k-1}} + \eq{c}{q_0\,e_k + q_1\,e_{k-1}},\qquad e_k = r_k - y_k
+$$
+$$
+q_0=K_p+K_iT_s,\qquad q_1=-K_p
+$$
+
+::: {.eqx-text}
+O [duty aplicado]{.t-a} é o [duty anterior]{.t-b} mais uma [correção feita com o erro atual e o anterior]{.t-c} (forma **incremental**, ou de velocidade). Equivale a $C(z)=\dfrac{q_0+q_1z^{-1}}{1-z^{-1}}$: integrador mais um zero.
+:::
+:::
+
+- **Anti-windup natural:** o $u_{k-1}$ guardado é o valor **saturado** (duty entre 0,10 e 0,38), então o integrador não acumula erro quando o duty bate no limite
+- Sem ganho derivativo: o ruído de medição (≈ 0,11 V rms) passaria direto para o duty
+
+## Critérios e por que o $K_p$ fica pequeno {.small-slide}
+
+- Metas no modelo OE: **margem de fase ≥ 60°**, **margem de ganho ≥ 10 dB**, **margem de módulo ≥ 0,5** (o pico de $1/(1+L)$ fica abaixo de 6 dB)
+- Busca em grade de $(K_p,\,K_i)$, escolhendo o maior $K_i$ (resposta mais rápida) que cumpre as três metas
+- **O ganho da planta não cai em alta frequência:** $|G(e^{j\pi})|\approx 11{,}5$ (≈ 21 dB em 10 kHz). Um $K_p$ grande faria:
+  - a malha ter ganho alto perto de Nyquist, perdendo a margem de ganho
+  - o ruído do ADC passar amplificado para o duty
+
+::: {.takeaway .fragment}
+O resultado é um PI **quase integral**: o $K_p$ só ajuda no começo da resposta.
+:::
+
+## Resultado do projeto {.small-slide}
+
+:::: {.columns}
+::: {.column width="34%"}
+| Parâmetro | Valor |
+|:--|--:|
+| $K_p$ · $K_i$ | 0,0060 · 126 s⁻¹ |
+| $q_0$ · $q_1$ | 0,01231 · −0,00600 |
+| Margem de fase | 60° |
+| Margem de ganho | 10,9 dB |
+| Margem de módulo | 0,60 |
+| Margem de atraso | 3,1 $T_s$ |
+:::
+::: {.column width="66%"}
+![](imgs/ctrl_pi_freq.png){.nostretch width=860}
+:::
+::::
+
+Cruzamento de ganho em ≈ 1,1 kHz; o pico da sensibilidade fica abaixo do limite de 6 dB.
+
+## Resposta ao degrau (simulação) {.small-slide}
+
+![](imgs/ctrl_pi_degrau.png){.nostretch width=960}
+
+Degrau de +0,5 V em torno de 6,3 V: **subida 0,2 ms**, sobressinal 0,5 %, **acomodação (5 %) em 1,0 ms**. O duty varia no máximo 0,017: sem saturar e longe da DCM. Com ruído de 0,11 V, o desvio-padrão do duty é 0,0017.
+
+## Robustez a erros de modelo {.small-slide}
+
+![](imgs/ctrl_pi_robustez.png){.nostretch width=900}
+
+| OE (projeto) | ARX | OE ensaio 1 | ganho ×0,8 | ganho ×1,2 | médio atualizado |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| 0,60 | 0,60 | 0,62 | 0,67 | 0,54 | 0,26 |
+
+: Margem de módulo em cada planta: estável em todas {tbl-colwidths="[17,16,17,16,16,18]"}
+
+# Firmware
+
+- Fluxo
+- Implementação
+- Ensaio
+
+## Fluxo do firmware (`Firmware_PI/`) {.small-slide}
+
+1. **Malha aberta:** rampa 0 → 0,30 em 0,2 s, mantida até 1 s
+2. **Fecha a malha sem salto:** $u_{k-1}$ = duty atual, $e_{k-1}=0$, referência = $v_o$ medido; a referência vai até 6,30 V a 10 V/s
+3. **Ensaio automático** (75 ms, gravado): degrau de +0,5 V na amostra 100 e volta na 800 → `DadosBuck[4][1500]` = $[t;\ r;\ d;\ v_o]$
+4. **Continua regulando:** `vo_ref` editável no CCS (4–8 V, 10 V/s)
+
+**Proteções:** duty em [0,10; 0,38] · desliga se $v_o>10$ V · ePWM em *free run* (pausar o CPU não congela a chave)
+
+## Implementação {.small-slide}
+
+:::: {.columns}
+::: {.column width="55%"}
+```c
+static float Controle_Passo(float r, float y){
+    float e = r - y;
+    float u = pi_u_ant + PI_Q0 * e
+                       + PI_Q1 * pi_e_ant;
+    if(u < DUTY_MIN) u = DUTY_MIN;
+    if(u > DUTY_MAX) u = DUTY_MAX;
+    pi_u_ant = u;     // saturado: anti-windup
+    pi_e_ant = e;
+    return u;
+}
+```
+:::
+::: {.column width="45%"}
+- Ordem no laço de 50 µs: **ADC → PI → CMPA** → gravação. O atraso $n_k=2$ do modelo supõe o CMPA escrito antes do próximo zero do contador
+- `tbctr_max`: tempo de cálculo medido (×10 ns)
+- `controle_pi.h` é **gerado** pelo script de projeto
+- Verificado: o código C, compilado no PC e ligado ao modelo OE, reproduz a simulação do projeto (diferença < 2·10⁻⁶ V)
+:::
+::::
+
+## Como executar e avaliar {.small-slide}
+
+1. CCS: projeto F28379D / CPU1 (RAM) com os arquivos de `Firmware_PI/`; carregar e rodar
+2. Esperar `gravacao_concluida = 1` (≈ 1,6 s); conferir `falha_sobretensao = 0` e `tbctr_max`
+3. Memory Browser → Save Memory: **6000** floats a partir de `0xC000`
+4. `python3 -I Analise/avalia_controle.py <arquivo> PI`: medido × previsto pelo modelo, erro em regime e ruído
+
+::: {.callout-important title="Atenção"}
+O integrador zera o erro da **leitura do ADC**. Se a calibração tiver offset (≈ 0,18 V visto no ensaio 2), o multímetro pode marcar um pouco diferente de `vo_ref`. A dinâmica do caminho até o ADCINA3 ainda precisa ser confirmada no osciloscópio.
+:::
+
+# Ensaio em malha fechada
+
+- Dados reais
+- Medido × previsto
+- Conclusões
+
+## Ensaio real × previsto {.small-slide}
+
+![](imgs/mf_Dados_pi.png){.nostretch width=900}
+
+`Dados_pi.csv` · firmware `Buck_PI` na bancada: degrau de +0,5 V em 6,3 V e volta. Pontos = medido (ADC, a cada 50 µs); linha = previsto pelo modelo OE com o mesmo PI. **Ajuste: 97,1 %.**
+
+## Números do ensaio {.small-slide}
+
+| Grandeza | Medido | Previsto |
+|:--|:-:|:-:|
+| Tempo de subida (10–90 %) | 0,25 ms | 0,25 ms |
+| Sobressinal (subida / descida) | 0 % / 0,4 % | 0 % / 0 % |
+| Acomodação (5 %) | 0,95–1,0 ms | 1,0 ms |
+| Erro em regime | < 0,1 mV | 0 |
+| Ruído em $v_o$ (rms, regime) | 5,7 mV (≈ 1 LSB) | — |
+| Duty: variação máxima · ruído (rms) | 0,017 · 0,0001 | 0,017 · — |
+| Ganho $\Delta v_o/\Delta d$ em regime | 30,2 | 29,7 (modelo OE) |
+
+: Métricas calculadas na janela de 2 ms após cada degrau, sobre o sinal suavizado (média de 5 amostras) {tbl-colwidths="[46,27,27]"}
+
+## O que o ensaio mostra {.small-slide}
+
+- O **modelo OE prevê a malha fechada** com 97 % de ajuste, inclusive o vale logo após a subida e o repique após a descida
+- O integrador **zera o erro** da leitura (6,300 e 6,800 V); o duty fica longe da saturação e da DCM
+- O ruído real é de **≈ 6 mV**, e não os 0,11 V supostos no projeto. Aquele valor veio de uma estimativa por diferenças segundas no ensaio PRBS, que confundiu a dinâmica rápida da planta com ruído: o projeto foi **conservador** nesse ponto
+- O $K_p$ continua limitado pelas **margens** (o ganho da planta não cai em alta frequência), não só pelo ruído
+
+::: {.callout-tip title="Próximos passos"}
+Ensaiar o RST nas mesmas condições · conferir $v_o$ com o multímetro durante a regulação (offset da calibração) · com o ruído real, reavaliar um PI um pouco mais rápido mantendo as margens.
+:::
+
+{{< include _encerramento-rtx.qmd >}}

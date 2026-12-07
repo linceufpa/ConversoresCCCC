@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 400" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="22">
+  <g fill="none" stroke="#1B365D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- trilho superior: Vs -> S1 -> nó sw -> L -> nó Vo -->
+    <path d="M110 80 H250"/>            <!-- Vs+ ate S1 -->
+    <path d="M330 80 H420"/>            <!-- S1 ate no sw -->
+    <path d="M420 80 H520"/>
+    <path d="M520 80 h18 l10 -20 l20 40 l20 -40 l20 40 l20 -40 l10 20 h18"/>  <!-- L -->
+    <path d="M656 80 H1000"/>
+    <!-- chave S1 (high-side) -->
+    <path d="M250 80 L322 56" stroke="#D0473B"/>
+    <!-- chave S2 (low-side) OFF, em baixo do no sw -->
+    <path d="M420 80 V150"/>
+    <path d="M420 230 V330"/>
+    <path d="M420 150 L444 190" stroke="#6C757D" stroke-dasharray="7 6"/>
+    <!-- diodo/GaN reverso em paralelo com S2 (cátodo em cima) -->
+    <path d="M360 150 H360 V170"/> <path d="M360 230 V250"/>
+    <path d="M360 150 H420"/> <path d="M360 250 H420"/>
+    <path d="M345 200 H375 L360 170 Z" fill="#1B365D"/>
+    <path d="M345 170 H375"/>
+    <!-- retorno -->
+    <path d="M110 80 V330 H1000"/>
+    <!-- capacitor -->
+    <path d="M700 80 V170"/> <path d="M680 170 H720"/> <path d="M680 190 H720"/> <path d="M700 190 V330"/>
+    <!-- carga R -->
+    <path d="M800 80 V130 l-14 10 l28 20 l-28 20 l28 20 l-14 10 V330"/>
+    <!-- divisor -->
+    <path d="M1000 80 V110 h-14 v50 h28 v-50 h-14"/>
+    <path d="M1000 160 V215"/>
+    <path d="M1000 215 H1110"/>
+    <path d="M1000 215 V245 h-14 v50 h28 v-50 h-14"/>
+    <path d="M1000 295 V330"/>
+    <path d="M1110 215 V245"/> <path d="M1090 245 H1130"/> <path d="M1090 265 H1130"/> <path d="M1110 265 V330 H1000"/>
+    <path d="M1110 215 H1230"/>
+  </g>
+  <g fill="#1B365D">
+    <circle cx="420" cy="80" r="6"/><circle cx="700" cy="80" r="6"/><circle cx="1000" cy="215" r="6"/><circle cx="800" cy="80" r="6"/>
+    <circle cx="1000" cy="80" r="6"/>
+  </g>
+  <!-- fonte Vs -->
+  <g stroke="#1B365D" stroke-width="3" fill="none"><circle cx="110" cy="205" r="34"/></g>
+  <text x="110" y="198" text-anchor="middle" fill="#1B365D" font-size="20">+</text>
+  <text x="110" y="226" text-anchor="middle" fill="#1B365D" font-size="22">–</text>
+  <g stroke="#1B365D" stroke-width="3"><path d="M110 80 V171"/><path d="M110 239 V330"/></g>
+  <g fill="#222">
+    <text x="30" y="212" text-anchor="middle">V</text><text x="46" y="218" font-size="16">s</text>
+    <text x="30" y="242" text-anchor="middle" font-size="18">30 V</text>
+    <text x="290" y="40" text-anchor="middle" fill="#D0473B">S1: EPWM1A (chaveia)</text>
+    <text x="462" y="128" fill="#6C757D">S2: OFF (GPIO1 = 0)</text>
+    <text x="462" y="154" fill="#6C757D" font-size="19">roda livre: GaN reverso</text>
+    <text x="462" y="178" fill="#6C757D" font-size="19">(queda ≈ 2–3 V)</text>
+    <text x="596" y="45" text-anchor="middle">L = 470 µH</text>
+    <text x="684" y="262" text-anchor="end">C = 41,7 µF</text>
+    <text x="830" y="262">R = 10 Ω</text>
+    <text x="1040" y="145">R1 = 27 kΩ</text>
+    <text x="1020" y="292" font-size="19">R2 = 3 kΩ</text>
+    <text x="1150" y="262">C1 = 100 nF</text>
+    <text x="1240" y="212">→ ADCINA3</text>
+    <text x="1240" y="240" font-size="18">Vpino = Vo/10</text>
+    <text x="690" y="60" text-anchor="middle">v<tspan font-size="16" dy="6">o</tspan></text>
+    <text x="400" y="62" text-anchor="end">sw</text>
+  </g>
+</svg>

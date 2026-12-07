@@ -43,6 +43,7 @@ comanda a razão cíclica pelo PWM e mede a tensão de saída no ADC. Iniciaçã
 
 * [Identificação do conversor Buck](Buck/Ensaios/IdentificacaoBuckPRBS/index.qmd) — escolha de $T_s$ e da duração do bit da PRBS, identificação ARX(2,2,2) e validação, simuladas em MATLAB.
 * [Buck num braço do inversor GaN](Buck/Ensaios/BuckBracoInversor/index.qmd) — o braço A do BOOSTXL-3PHGANINV como buck (chave de baixo aberta): projeto de L, C e R (2,2 mH, 47 µF, 15 Ω a 20 V), medidas com os sensores da placa, ensaio com PRBS simulado e ARX (mínimos quadrados × Steiglitz–McBride).
+* [Buck num braço do inversor GaN: bancada](https://github.com/linceufpa/ConversoresCCCC/tree/main/Buck/Ensaios/BuckBracoInversorBancada) — os ensaios reais da mesma montagem (ex-`EnsaiosBuck`, nov/2026): identificação PRBS com leitura calibrada (ARX/OE), projeto e ensaio de PI e RST em malha fechada, discrepância modelo físico × medido; decks, relatórios, dados e firmware.
 * [Conversores CC-CC na placa do inversor](Buck/Ensaios/ConversoresCCPlacaGaN/index.qmd) — plano para a IC do Luiz Felipe ([IC do Luiz](#cc2cc)): topologias com os três braços do BOOSTXL-3PHGANINV (boost, intercalado, carga ativa que recicla energia, buck-boost em cascata, ponte H), as ideias do inversor levadas ao CC-CC, RST e sintonia por dados (VRFT), quando o LPV faz sentido (boost: zero no semiplano direito móvel), preditivo e uma trilha com apostas para artigo.
 * Projeto do controlador PI (`Buck/Ensaios/ControleBuck/analise/projeto_pi.m`) — em preparação.
 

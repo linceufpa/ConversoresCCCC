@@ -1,0 +1,44 @@
+{
+ "arquivo": "dados_pi.csv",
+ "controlador": "PI",
+ "previsto": {
+  "subida_ms": 0.20000000000000004,
+  "sobressinal": 0.46692005024659977,
+  "acomod_5_ms": 1.0,
+  "du_max": 0.01682057200951309
+ },
+ "ajuste_previsto": 97.07351001010927,
+ "ajuste_previsto_mm5": 96.86999859284995,
+ "erro_regime_alto_V": 4.949333333392758e-06,
+ "erro_regime_base_V": -2.357603333358327e-05,
+ "ruido_vo_rms_V": 0.005718378061744081,
+ "ruido_duty_rms": 0.00010004726007157689,
+ "duty_max_desvio": 0.016977681411111112,
+ "degraus": {
+  "degrau_1": {
+   "medido": {
+    "subida_ms": 0.25000000000000006,
+    "sobressinal": 0.0,
+    "acomod_5_ms": 0.95
+   },
+   "previsto": {
+    "subida_ms": 0.25000000000000006,
+    "sobressinal": 0.0,
+    "acomod_5_ms": 1.0
+   }
+  },
+  "degrau_2": {
+   "medido": {
+    "subida_ms": 0.25000000000000006,
+    "sobressinal": 0.41141529999997317,
+    "acomod_5_ms": 1.0
+   },
+   "previsto": {
+    "subida_ms": 0.25000000000000006,
+    "sobressinal": 0.0,
+    "acomod_5_ms": 1.0
+   }
+  }
+ },
+ "ganho_estatico": 30.1483107921361
+}

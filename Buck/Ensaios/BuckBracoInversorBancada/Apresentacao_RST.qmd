@@ -1,0 +1,198 @@
+---
+title: "Controle RST do conversor Buck"
+subtitle: "Alocação de polos sobre o modelo OE identificado e firmware na LaunchPad F28379D"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+format: rtx-revealjs
+---
+
+# Planta
+
+- Modelo OE
+- Notação
+
+## Modelo de projeto: OE 3‑3‑2 (ensaio 2) {.small-slide}
+
+$$
+G(q^{-1})=\frac{q^{-2}\,B(q^{-1})}{A(q^{-1})}=\frac{q^{-2}\,\big(19{,}033 - 32{,}328\,q^{-1} + 13{,}795\,q^{-2}\big)}{1 - 2{,}34035\,q^{-1} + 1{,}84864\,q^{-2} - 0{,}49146\,q^{-3}},\qquad T_s=50\,\mu\text{s}
+$$
+
+:::: {.columns}
+::: {.column width="42%"}
+| Grandeza | Valor |
+|:--|--:|
+| Ponto de operação | $d=0{,}30$, $V_o\approx 6{,}3$ V |
+| Ganho DC | 29,7 V |
+| Polos | 884 Hz, $\zeta=0{,}72$ e $z=0{,}734$ |
+| Atraso | 2 amostras |
+
+Entrada: razão cíclica $d$. Saída: $v_o$ lido pelo ADC (calibrado). OE com PRBS ±0,02; ajuste de 94,7 %.
+:::
+::: {.column width="58%"}
+![](imgs/real_Testeident_02_degrau.png){.nostretch width=700}
+:::
+::::
+
+# Projeto RST
+
+- Estrutura
+- Bézout
+- Polos
+- Resultado
+
+## A estrutura RST {.small-slide}
+
+::: {.eqx}
+$$
+\eq{a}{S(q^{-1})}\,u_k = \eq{b}{T}\,r_k - \eq{c}{R(q^{-1})}\,y_k
+\qquad\Longrightarrow\qquad
+y_k=\frac{T\,q^{-2}B}{\eq{d}{A\,S+q^{-2}B\,R}}\,r_k
+$$
+
+::: {.eqx-text}
+O controlador tem três polinômios: [$S$ age sobre o duty]{.t-a .fragment .lightup} (e carrega o integrador), [$T$ filtra a referência]{.t-b .fragment .lightup} e [$R$ age sobre a medida]{.t-c .fragment .lightup}. Os polos de malha fechada são as raízes de [$P = AS + q^{-2}BR$]{.t-d .fragment .lightup}: escolhendo $P$, resolvemos $R$ e $S$.
+:::
+:::
+
+- Dois graus de liberdade: $R$ e $S$ definem a **regulação** (perturbação, ruído, robustez); $T$ define o **seguimento** da referência
+- O PI é um caso particular: $S=1-q^{-1}$, $R=T=q_0+q_1q^{-1}$
+
+## Partes fixas e equação de Bézout {.small-slide}
+
+$$
+S = \underbrace{(1-q^{-1})}_{H_S:\ \text{integrador}}\,S'(q^{-1}),\qquad
+R = \underbrace{(1+q^{-1})}_{H_R:\ \text{zero em Nyquist}}\,R'(q^{-1})
+$$
+
+$$
+\boxed{\;A\,H_S\,S' + q^{-2}B\,H_R\,R' = P\;}
+$$
+
+- $H_S$: integrador, **erro nulo** em regime ($S(1)=0$)
+- $H_R$: $R(-1)=0$, o controlador **não reage** a ruído em 10 kHz
+- Graus mínimos: $S'$ grau 4, $R'$ grau 3, $P$ grau 8 → sistema linear 9×9 (matriz de Sylvester)
+- Verificação: resíduo $|AS+q^{-2}BR-P| = 2\cdot10^{-15}$ (número de condição $5{,}6\cdot10^{5}$)
+- $T = R(1)$: ganho estático unitário de $r$ para $y$, sem "chute" proporcional na referência
+
+## Escolha dos polos de malha fechada {.small-slide}
+
+:::: {.columns}
+::: {.column width="58%"}
+$P$ = **par dominante** × **polos da planta** × **auxiliares**
+
+- Par dominante: 700 Hz, $\zeta=1$ → $z=0{,}803$ (duplo)
+- Polos da planta mantidos (bem amortecidos): $0{,}803\pm j0{,}157$ e $0{,}734$
+- Três auxiliares em $z=0{,}4$ (melhoram a robustez)
+
+Exploração: 63 combinações (300–1000 Hz, $\zeta$ 0,8–1, auxiliares 0–0,4); **43 aceitas** com:
+
+- margem de módulo ≥ 0,5 e margem de atraso ≥ 1 $T_s$
+- estabilidade em todas as plantas alternativas
+
+Escolhida a mais rápida com maior margem de atraso.
+:::
+::: {.column width="42%"}
+![](imgs/ctrl_rst_polos.png){.nostretch width=520}
+:::
+::::
+
+## Resultado: polinômios e margens {.small-slide}
+
+| | Coeficientes ($q^0,\ q^{-1},\ \dots$) |
+|:-:|:--|
+| $R$ | 0,008414 · −0,011278 · −0,004137 · 0,011419 · −0,004135 |
+| $S$ | 1 · −2,80518 · 2,89022 · −1,49560 · 0,56786 · −0,15730 |
+| $T$ | 0,00028327 $\;(=R(1))$ |
+
+: Margens no modelo: fase 54° · ganho 8,5 dB · **módulo 0,59** · atraso 3,1 $T_s$ {tbl-colwidths="[8,92]"}
+
+![](imgs/ctrl_rst_freq.png){.nostretch width=640}
+
+## Resposta ao degrau (simulação) {.small-slide}
+
+![](imgs/ctrl_rst_degrau.png){.nostretch width=960}
+
+Degrau de +0,5 V em torno de 6,3 V: subida 0,5 ms, sobressinal 2,6 %, **acomodação (5 %) em 0,8 ms**. O duty varia no máximo 0,017: sem saturar e longe da DCM.
+
+## Robustez a erros de modelo {.small-slide}
+
+![](imgs/ctrl_rst_robustez.png){.nostretch width=900}
+
+| OE (projeto) | ARX | OE ensaio 1 | ganho ×0,8 | ganho ×1,2 | médio atualizado |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| 0,59 | 0,58 | 0,62 | 0,66 | 0,51 | 0,29 |
+
+: Margem de módulo em cada planta: estável em todas {tbl-colwidths="[17,16,17,16,16,18]"}
+
+## RST × PI (mesmo modelo, mesmas metas) {.small-slide}
+
+![](imgs/ctrl_comparacao.png){.nostretch width=620}
+
+| | Subida | Sobressinal | Acomodação (5 %) | Margem de módulo |
+|:--|:-:|:-:|:-:|:-:|
+| PI | 0,2 ms | 0,5 % (com vale) | 1,0 ms | 0,60 |
+| RST | 0,5 ms | 2,6 % | 0,8 ms | 0,59 |
+
+: {tbl-colwidths="[10,20,26,24,20]"}
+
+Desempenho parecido: a planta já é rápida e bem amortecida. RST: resposta mais suave e polos escolhidos diretamente. PI: mais simples.
+
+# Firmware
+
+- Fluxo
+- Implementação
+- Ensaio
+
+## Fluxo do firmware (`Firmware_RST/`) {.small-slide}
+
+1. **Malha aberta:** rampa 0 → 0,30 em 0,2 s, mantida até 1 s
+2. **Fecha a malha sem salto:** históricos de $u$ = duty atual e de $y$ = $v_o$ medido; com $r=y$, $T r - R(1)y = 0$ e $S(1)=0$, então $u$ não salta
+3. **Ensaio automático** (75 ms, gravado): degrau de +0,5 V na amostra 100 e volta na 800 → `DadosBuck[4][1500]` = $[t;\ r;\ d;\ v_o]$
+4. **Continua regulando:** `vo_ref` editável no CCS (4–8 V, 10 V/s)
+
+**Proteções:** duty em [0,10; 0,38] · desliga se $v_o>10$ V · ePWM em *free run*
+
+## Implementação com anti-windup {.small-slide}
+
+$$
+u_k = \Big(T\,r_k - \sum_{i=0}^{4} R_i\,y_{k-i} - \sum_{i=1}^{5} S_i\,u^{\text{sat}}_{k-i}\Big)\Big/S_0
+$$
+
+:::: {.columns}
+::: {.column width="62%"}
+```c
+float Controle_Passo(float r, float y){
+  int16_t i; float v, u;
+  for(i = RST_NR; i > 0; i--) ry[i] = ry[i-1];
+  ry[0] = y;
+  v = RST_T * r;
+  for(i = 0; i <= RST_NR; i++) v -= RST_R[i]*ry[i];
+  for(i = 1; i <= RST_NS; i++) v -= RST_S[i]*ru[i-1];
+  u = v / RST_S[0];
+  if(u < DUTY_MIN) u = DUTY_MIN;
+  if(u > DUTY_MAX) u = DUTY_MAX;
+  for(i = RST_NS-1; i > 0; i--) ru[i] = ru[i-1];
+  ru[0] = u;            /* saturado: anti-windup */
+  return u;
+}
+```
+:::
+::: {.column width="38%"}
+- Os $u$ **saturados** no histórico mantêm os estados coerentes com o que a planta recebeu
+- `controle_rst.h` é **gerado** pelo script de projeto
+- Em float32 os polos não mudam; o código C ligado ao modelo OE reproduz a simulação (diferença de 3·10⁻⁴ V, menor que 1 LSB)
+:::
+::::
+
+## Como executar e avaliar {.small-slide}
+
+1. CCS: projeto F28379D / CPU1 (RAM) com os arquivos de `Firmware_RST/`; carregar e rodar
+2. Esperar `gravacao_concluida = 1` (≈ 1,6 s); conferir `falha_sobretensao = 0` e `tbctr_max`
+3. Memory Browser → Save Memory: **6000** floats a partir de `0xC000`
+4. `python3 -I Analise/avalia_controle.py <arquivo> RST`: medido × previsto, erro em regime e ruído
+
+::: {.callout-important title="Atenção"}
+O integrador zera o erro da **leitura do ADC**: com offset de calibração (≈ 0,18 V no ensaio 2), o multímetro pode marcar um pouco diferente de `vo_ref`. A dinâmica do caminho até o ADCINA3 ainda precisa ser confirmada no osciloscópio.
+:::
+
+{{< include _encerramento-rtx.qmd >}}

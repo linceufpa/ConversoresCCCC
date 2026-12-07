@@ -1,0 +1,434 @@
+---
+title: "Plano de Pesquisa e Estruturação de Artigos IEEE"
+subtitle: "Identificação LTI/LPV e controle polinomial RST/LPV‑RST e preditivo por dados para um conversor Buck GaN"
+author: "Raphael Teixeira — Faculdade de Engenharia Elétrica, UFPA/Campus Tucuruí"
+date: 2026-11-25
+date-format: "DD/MM/YYYY"
+lang: pt-BR
+format:
+  pdf:
+    pdf-engine: lualatex
+    documentclass: article
+    papersize: a4
+    fontsize: 11pt
+    geometry: [margin=2.3cm]
+    number-sections: true
+    toc: true
+    toc-depth: 2
+    colorlinks: true
+    fig-pos: "H"
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{float}
+        \usepackage{amsthm}
+        \newtheorem{proposicao}{Proposição}
+        \newtheorem{observacao}{Observação}
+        \allowdisplaybreaks
+crossref:
+  eq-prefix: "Eq."
+---
+
+# Visão geral e estratégia de publicação
+
+Este documento organiza o roteiro técnico, matemático e experimental para transformar os resultados de iniciação científica em publicações no padrão IEEE. Esses resultados são a identificação ARX/OE e o controle PI/RST de um conversor Buck assíncrono com a BOOSTXL‑3PHGANINV e a LaunchPad F28379D, descritos no relatório técnico que acompanha este plano.
+
+O documento tem quatro partes:
+
+1. **avaliação crítica** da proposta inicial, com evidências numéricas (@sec-avaliacao);
+2. **desenvolvimento teórico** que sustenta os artigos, na forma de proposições com hipóteses explícitas (@sec-teoria);
+3. a estrutura de **três artigos**: os dois da proposta original, revisados, e um terceiro, sobre controle preditivo por dados com *loop‑shaping* (@sec-a1, @sec-a2, @sec-a3);
+4. **cronograma e riscos**.
+
+| Critério | Artigo 1: LTI e *loop‑shaping* | Artigo 2: LPV e operação ampla | Artigo 3: preditivo por dados → RST |
+|:--|:--|:--|:--|
+| Modelagem | médio físico × ARX × OE (3‑3‑2) | LPV‑OE (local e global) em $R$ e proximidade da DCM | nenhum modelo paramétrico (Hankel/SPC) |
+| Controle | PI × RST (partes fixas $H_S$, $H_R$) | normalização por $V_s$ × LPV‑RST por cancelamento | SPC/DeePC sem restrições como RST, com $T=R(1)$ e partes fixas |
+| Faixa | nominal ($V_s=30$ V, $d_0=0{,}30$) | $R \in [5, 20]\ \Omega$, $V_s \in [24, 30]$ V, só CCM | nominal (depois, ampla) |
+| Destaque embarcado | atraso de 2 amostras, *anti‑windup*, tempo de CPU | Bézout reduzido 6×6 ou escala de $R$; realização direta sem salto | lei offline com custo online igual ao do RST |
+| Alvo realista | conferência IEEE (IECON, ICIT) ou nacional (CBA, SBAI, COBEP); *IEEE Latin America Trans.* | *IEEE Access* / *JESTPE* / *TIE* (dependendo dos resultados) | *IEEE Access* / *Control Eng. Practice* / conferência IFAC |
+
+: Síntese das três publicações planejadas. {#tbl-visao}
+
+**Pré‑requisito comum.** Os três artigos dependem de esclarecer o **caminho de medição até o ADCINA3**. O sinal lido responde cerca de duas vezes mais rápido que o modelo médio físico e tem offset de calibração. Enquanto isso não for medido com osciloscópio, nenhuma afirmação sobre o "descasamento entre modelo físico e identificado" deve entrar nos textos como resultado.
+
+# Avaliação crítica da proposta {#sec-avaliacao}
+
+A proposta inicial é bem estruturada e aproveita os resultados existentes. Alguns pontos, porém, não resistiriam a uma revisão como estão escritos. Cada item abaixo traz a evidência e a correção proposta.
+
+| # | Afirmação da proposta | Avaliação | Evidência | Recomendação |
+|:-:|:--|:--|:--|:--|
+| 1 | "Modelos médios subestimam a velocidade dinâmica em conversores GaN" | **Não estabelecida.** A causa mais provável é o caminho de medição (rede de condicionamento da placa) | razão $V_o/V_{pino}\approx 1/6{,}5$ com offset de 0,18 V, incompatível com o divisor 27k/3k + 100 nF | condicionar ao osciloscópio; reescrever como "o modelo identificado captura a cadeia de medição real" |
+| 2 | "Superioridade do OE sobre o ARX" nos dados reais | **Fraca nos dados reais:** FIT de 94,7 % (OE) contra 93,8 % (ARX) | a evidência forte é o polo espúrio $z=-0{,}36$, a simulação (75 % × 88 %) e a @prp-vies | incluir o **experimento decisivo**: projetar o RST sobre o ARX e ensaiar na bancada |
+| 3 | Implementação *bumpless* na **forma observável** | **Invertida.** A forma observável guarda somas ponderadas pelos coeficientes antigos e produz salto | @fig-bumpless: com a observável, o duty cai de 0,30 para 0,155 e $v_o$ para 1,6 V; as formas direta e incremental não saltam | usar a forma **direta** (a do firmware atual) ou a incremental (@prp-bumpless) |
+| 4 | $P(q^{-1})$ **invariante** no LPV‑RST | **Conflita com a robustez:** sem os polos da planta em $P$, $\Delta M$ cai para 0,19 | com $A$ em $P$, $\Delta M = 0{,}59$; sem $A$, $\Delta M = 0{,}19$ | usar $P(\rho) = P_2\,A(\rho)$, com cancelamento e Bézout reduzido (@prp-reducao) |
+| 5 | Bézout $9\times9$ online em float32 | **Viável, mas desnecessária** | float32 com pivoteamento: erro relativo de $2{,}5\cdot10^{-3}$ nos coeficientes, $\Delta M = 0{,}587$; o sistema reduzido $6\times6$ é 300× mais bem condicionado (erro de $1{,}7\cdot10^{-5}$) | resolver o sistema reduzido ou só reescalar $R$ |
+| 6 | Escalonamento em $V_s$ | **No modelo médio em CCM, $V_s$ só muda o ganho** | @prp-norm e @fig-lpv | a normalização $u = \tilde u/(V_s+V_F)$ é **linha de base obrigatória**; o LPV se justifica por $R$ e pela DCM |
+| 7 | Fronteira CCM/DCM no envelope LPV | **A DCM muda a estrutura do modelo** (o estado do indutor some) | modelo DCM de 1ª ordem; não linearidade forte | restringir o envelope a CCM com margem; tratar a DCM como restrição ou modelo chaveado |
+| 8 | Estabilidade pelo $\Delta M(\rho)$ congelado | **Insuficiente** para $\rho$ variando no tempo | resultado clássico de sistemas lentamente variantes | exigir taxa limitada de $\rho$ ou um certificado de estabilidade quadrática |
+| 9 | Cronograma de 12 semanas | **Agressivo** para o artigo 2 | exige canais novos ($V_s$, $i_L$), chaveamento de carga e ensaios em grade | 20 semanas, com o osciloscópio como porta de entrada |
+| 10 | Tempo de CPU, degrau de carga, $V_s$ no ensaio do RST | **Ainda não medidos** | `tbctr_max` existe no firmware mas não foi lido; $V_s\approx27$ V é inferência | tratar como pendências do checklist |
+
+: Avaliação ponto a ponto da proposta inicial. {#tbl-avaliacao tbl-colwidths="[3,20,20,30,27]"}
+
+# Desenvolvimento teórico {#sec-teoria}
+
+## Notação
+
+Seja a planta $y_k = q^{-d}\dfrac{B(q^{-1})}{A(q^{-1})}u_k$, com $d=2$ e $B(0)\neq 0$, controlada por
+$$
+S(q^{-1})\,u_k = T\,r_k - R(q^{-1})\,y_k ,\qquad P = AS + q^{-d}BR .
+$$ {#eq-rst}
+As partes fixas são $H_S = 1-q^{-1}$ e $H_R = 1+q^{-1}$, com $S = H_SS'$ e $R = H_RR'$.
+
+## Atraso de duas amostras
+
+::: {.proposicao #prp-atraso}
+**(Atraso de duas amostras.)** Suponha que o ADC seja disparado em $\text{TBCTR}=0$ no instante $kT_s$, que o duty $u_k$ seja calculado e escrito no CMPA antes de $(k+1)T_s$, e que o CMPA seja carregado em registro‑sombra em $\text{TBCTR}=0$. Então $u_k$ define integralmente o pulso do intervalo $[(k+1)T_s,\,(k+2)T_s)$. No modelo médio, $y_{k+1}$ não depende de $u_k$, e $y_{k+2}$ é a primeira amostra que depende. Portanto $n_k = 2$.
+:::
+
+*Esboço.* O pulso do período $k+1$ é centrado no zero do contador. Suas duas metades usam o CMPA carregado em $(k+1)T_s$, que é $u_k$. A amostra $y_{k+1}$ é tomada exatamente em $(k+1)T_s$, antes de qualquer efeito de $u_k$. A conclusão é confirmada pela identificação: com $n_k=3$, o FIT cai de 94,7 % para 69,8 %.
+
+## Viés de atenuação do ARX com ruído de medição
+
+::: {.proposicao #prp-vies}
+**(Atenuação do polo em ARX(1).)** Sejam $x_k = -a\,x_{k-1} + b\,u_{k-1}$, com $|a|<1$, a entrada $u_k$ branca de variância $\sigma_u^2$, e a medição $y_k = x_k + v_k$, com $v_k$ branco de variância $\sigma_v^2$ e independente de $u$. O estimador de mínimos quadrados de $y_k = -a\,y_{k-1} + b\,u_{k-1} + e_k$ satisfaz
+$$
+\operatorname{plim}\hat a = a\,\frac{\sigma_x^2}{\sigma_x^2 + \sigma_v^2},\qquad
+\operatorname{plim}\hat b = b,\qquad
+\sigma_x^2 = \frac{b^2\sigma_u^2}{1-a^2}.
+$$ {#eq-vies}
+:::
+
+*Prova.* Como $u_{k-1}$ é branco e independente de $y_{k-1}$, que só depende de $u_{k-2}, u_{k-3},\dots$, os dois regressores são ortogonais, e cada coeficiente é a projeção escalar correspondente. Então $\operatorname{plim}(-\hat a) = \mathbb E[y_k y_{k-1}]/\mathbb E[y_{k-1}^2]$. Usando $\mathbb E[x_kx_{k-1}] = -a\sigma_x^2$ e $\mathbb E[y_{k-1}^2] = \sigma_x^2+\sigma_v^2$, obtém‑se @eq-vies. Para $b$, a projeção sobre $u_{k-1}$ não é afetada por $v$. $\square$
+
+**Consequências.** O polo estimado **encolhe em direção à origem**, ficando mais rápido e mais amortecido, e o ganho estático $b/(1+\hat a)$ é **subestimado**. Isso coincide com o que foi observado no ensaio simulado: ARX com polos mais amortecidos e ganho 25,9 contra 32,5. A @fig-vies confirma a fórmula por Monte Carlo (30 realizações de 5000 amostras): com SNR de 0 dB, $\hat a = -0{,}451$ contra $-0{,}450$ da teoria; com 30 dB, $-0{,}899$ contra $-0{,}899$.
+
+::: {.observacao}
+Com o PRBS real, cujo bit dura 5 amostras, $u$ não é branco. Nesse caso $u_{k-1}$ se correlaciona com $y_{k-1}$, e também $\hat b$ fica enviesado. A @prp-vies deve ser apresentada como **resultado ilustrativo**, com as hipóteses explícitas; o caso geral é tratado por @ljung1999.
+:::
+
+![Viés do ARX(1): teoria (@eq-vies) × Monte Carlo.](imgs/plano_vies_arx.png){#fig-vies width=95%}
+
+## RST com cancelamento e equação de Bézout reduzida
+
+::: {.proposicao #prp-reducao}
+**(Bézout reduzida.)** Suponha $A$ e $B$ coprimos, $A$ estável e $P = A\,P_2$, com $\deg P_2 = \deg(H_S) + \deg(q^{-d}BH_R) - 1$. Então a solução de grau mínimo de $AH_SS' + q^{-d}BH_RR' = P$ tem a forma
+$$
+R = r_0\,H_R\,A ,
+$$
+em que $(S', r_0)$ resolve o sistema **reduzido**, que não depende de $A$:
+$$
+H_S\,S' + r_0\,q^{-d}B\,H_R = P_2 .
+$$ {#eq-reduzida}
+Se, além disso, $B = g\,B_0$ com $g>0$, então $S'$ não depende de $g$ e $r_0(g) = r_0^\star/g$.
+:::
+
+*Prova.* Como $A$ divide $P$ e $AH_SS'$, também divide $q^{-d}BH_RR'$. Sendo $A$ coprimo com $q^{-d}BH_R$, segue que $A$ divide $R'$. Como $\deg R' = \deg A$, tem‑se $R' = r_0A$. Dividindo a equação por $A$, obtém‑se @eq-reduzida. Se $B = gB_0$, o par $(S', r_0g)$ resolve a equação com $B_0$, e a solução é única. $\square$
+
+**Verificação numérica.** No projeto atual ($P_2$ = par duplo em 700 Hz × três polos em 0,4), o sistema reduzido $6\times6$:
+
+- tem número de condição $1{,}9\cdot10^3$, contra $5{,}6\cdot10^5$ da matriz de Sylvester $9\times9$;
+- reproduz o RST ensaiado (diferenças de $6\cdot10^{-7}$ em $S$ e $2\cdot10^{-9}$ em $R$);
+- confirma $r_0(g)\,g$ constante e $S'$ igual para $g = 0{,}8$ e $1{,}2$.
+
+Em float32 com pivoteamento, o erro relativo nos coeficientes é de $1{,}7\cdot10^{-5}$ no reduzido e de $2{,}5\cdot10^{-3}$ no completo; a margem de módulo resultante fica entre 0,585 e 0,587 nos dois casos.
+
+**Implicações para o LPV‑RST.**
+
+1. Se só o ganho varia, o escalonamento consiste em **reescalar $R$ por $1/g(\rho)$**, o que equivale a normalizar a entrada.
+2. Se $A$ varia, basta avaliar $A(\rho)$ e formar $R = r_0H_RA(\rho)$, sem resolver Bézout online.
+3. Se a **forma** de $B$ varia, resolve‑se o sistema reduzido $6\times6$, bem condicionado.
+4. **Condição de validade:** $A(\rho)$ deve ser estável e bem amortecido em todo o envelope, porque os polos cancelados continuam na resposta a perturbações na entrada. Sem $A$ em $P$, a margem de módulo do mesmo projeto cai para 0,19.
+
+## Normalização por $V_s$ no modelo médio
+
+::: {.proposicao #prp-norm}
+**(Normalização exata em CCM.)** No modelo médio com perdas,
+$$
+L\dot i_L = d\,V_s - (1-d)V_F - r\,i_L - v_o,\qquad C\dot v_o = i_L - v_o/R ,
+$$
+a função de transferência de pequenos sinais é
+$$
+G(s; V_s, R) = (V_s+V_F)\,\frac{1/(LC)}{s^2 + \left(\frac{r}{L}+\frac{1}{RC}\right)s + \frac{1+r/R}{LC}} .
+$$ {#eq-gs}
+Os polos não dependem de $V_s$, e o efeito de $V_s$ é apenas o fator $V_s+V_F$. Portanto a lei $d = \tilde u/(V_s+V_F)$ torna a malha independente de $V_s$ (supondo $V_F$ e $r$ constantes).
+:::
+
+Pela @prp-reducao, essa normalização é exatamente o escalonamento do RST com cancelamento. Já a carga $R$ altera polos, amortecimento e ganho. No modelo médio, quando $R$ vai de 5 para 20 Ω:
+
+| $R$ [Ω] | 5 | 7,5 | 10 | 15 | 20 |
+|:--|:-:|:-:|:-:|:-:|:-:|
+| $f_n$ [Hz] | 1306 | 1252 | 1224 | 1196 | 1182 |
+| $\zeta$ | 0,50 | 0,42 | 0,38 | 0,33 | 0,31 |
+| ganho DC ($V_s=30$ V) | 24,6 | 26,8 | 28,0 | 29,3 | 30,1 |
+
+: Dependência do modelo médio com a carga. {#tbl-lpv-R}
+
+![Modelo médio: polos em função de $R$ e efeito de $V_s$; normalizadas por $V_s+V_F$, as curvas colapsam. Figura **indicativa**: o sinal medido pelo ADC é cerca de 2× mais rápido que este modelo.](imgs/plano_lpv_fisica.png){#fig-lpv width=95%}
+
+## Realização do controlador e transferência sem salto
+
+::: {.proposicao #prp-bumpless}
+**(Troca de coeficientes sem salto.)** Considere a troca, no instante $k_0$, de $(R_1,S_1,T_1)$ para $(R_2,S_2,T_2)$, com $S_i(1)=0$ e $T_i = R_i(1)$, partindo do equilíbrio $u_k = \bar u$, $y_k = r_k = \bar y$.
+
+(a) Na **forma direta**, que guarda sinais brutos,
+$$
+u_k = T\,r_k - \sum_{i\ge0} r_i\,y_{k-i} - \sum_{i\ge1} s_i\,u_{k-i},
+$$
+vale $u_{k_0} = \bar u$, ou seja, não há salto.
+
+(b) A **forma incremental**,
+$$
+S'\,\Delta u_k = R(1)\,e_k - \bar R(q^{-1})\,\Delta y_k ,\qquad R = R(1) + (1-q^{-1})\bar R ,
+$$
+é algebricamente equivalente e também não salta.
+
+(c) Uma **realização em espaço de estados**, como a forma observável ou direta II transposta, cujos estados são combinações dos sinais passados ponderadas pelos coeficientes **antigos**, em geral **salta**.
+:::
+
+*Prova de (a).* No equilíbrio, $u_{k_0} = T_2\bar y - R_2(1)\bar y - (S_2(1)-1)\bar u = \bar u$, porque $T_2 = R_2(1)$ e $S_2(1)=0$. Em (b), $e_k = 0$ e $\Delta y_k = 0$ dão $\Delta u_{k_0} = 0$. Em (c), o estado de equilíbrio $x^\star$ depende de $(R_1,S_1,T_1)$, e a saída $C_2x^\star + D_2[\bar y,\bar y]^\top$ difere de $\bar u$ em geral. $\square$
+
+A @fig-bumpless mostra a troca entre dois RST com cancelamento (700 Hz → 1000 Hz). Na forma observável, o duty salta de 0,30 para 0,155 e $v_o$ chega a 1,6 V e 8,4 V. As formas direta e incremental não apresentam salto: a diferença é de $3\cdot10^{-16}$ em regime. A implementação atual do firmware já usa a forma direta.
+
+![Troca de coeficientes do RST em regime e durante um transitório: forma direta, incremental e observável (TDF2).](imgs/plano_bumpless.png){#fig-bumpless width=95%}
+
+::: {.observacao}
+**Estabilidade com $\rho_k$ variante no tempo.** A margem de módulo "congelada" $\Delta M(\rho)$ em cada ponto do envelope não garante estabilidade quando $\rho_k$ varia rapidamente. Os resultados clássicos de sistemas lentamente variantes garantem estabilidade se cada sistema congelado for exponencialmente estável, com limites uniformes, e se a taxa $\lVert\rho_{k+1}-\rho_k\rVert$ for suficientemente pequena [@rugh2000]. Para o artigo 2, recomenda‑se:
+
+- limitar a taxa de variação de $\rho_k$ por filtragem;
+- verificar, offline, a estabilidade quadrática em uma grade densa, buscando uma única $X\succ0$ tal que $A_{cl}(\rho_i)^\top XA_{cl}(\rho_i) - X \prec 0$.
+:::
+
+## Controle preditivo por dados sem restrições como lei RST
+
+Esta seção fundamenta o terceiro artigo. Considere o preditor por subespaços (SPC), que é a versão sem restrições do DeePC [@coulson2019]. Os dados são escritos em incrementos, para que a ação integral apareça de forma estrutural:
+$$
+w_p(k) = \begin{bmatrix}\Delta u_{k-p}&\cdots&\Delta u_{k-1}& y_{k-p+1}&\cdots& y_k\end{bmatrix}^{\top},\quad
+\Delta u_f(k) = \begin{bmatrix}\Delta u_k\\ \vdots\\ \Delta u_{k+f-1}\end{bmatrix},\quad
+y_f(k) = \begin{bmatrix}y_{k+1}\\ \vdots\\ y_{k+f}\end{bmatrix}.
+$$
+O preditor por mínimos quadrados sobre as matrizes de Hankel de dados é
+$$
+\hat y_f = L_w\,w_p + L_u\,\Delta u_f ,\qquad [L_w\ \ L_u] = Y_f\begin{bmatrix}W_p\\ U_f\end{bmatrix}^{\dagger}.
+$$ {#eq-spc-pred}
+Com o custo $J = \lVert r\mathbf 1 - \hat y_f\rVert^2 + \lambda\lVert\Delta u_f\rVert^2$, a solução é
+$$
+\Delta u_f^\star = K\,(r\mathbf 1 - L_w w_p),\qquad K = (L_u^\top L_u + \lambda I)^{-1}L_u^\top .
+$$
+
+::: {.proposicao #prp-spc}
+**(SPC sem restrições é um RST.)** Aplicando só o primeiro elemento de $\Delta u_f^\star$ (horizonte deslizante), a lei é
+$$
+\Delta u_k = k_r\,r_k - \sum_{i=1}^{p}\alpha_i\,\Delta u_{k-i} - \sum_{i=0}^{p-1}\beta_i\,y_{k-i},
+$$
+com $k_r = e_1^\top K\mathbf 1$ e $[\alpha\ \beta] = e_1^\top K L_w$ (reordenados). Isso equivale a um RST com
+$$
+S = (1-q^{-1})\Big(1 + \sum\alpha_iq^{-i}\Big),\qquad R = \sum\beta_iq^{-i},\qquad T = k_r .
+$$ {#eq-spc-rst}
+Em regime, $y_{ss} = (k_r/R(1))\,r_{ss}$. Logo, há erro estático nulo **se e somente se** $k_r = R(1)$. Isso vale quando o preditor é consistente, porque então ele preserva o regime e dá $L_w w_p = y\mathbf 1$. Com ruído de medição, o preditor @eq-spc-pred é enviesado, do mesmo modo que o ARX (@prp-vies), e em geral $k_r \neq R(1)$.
+:::
+
+**Consequências.** (i) Calculado offline, o SPC tem **custo online idêntico ao de um RST**, viável a 20 kHz no C28x, ao contrário de resolver um problema quadrático a cada 50 µs. (ii) Toda a análise de *loop‑shaping* (margens, $S_{yp}$, $S_{up}$) se aplica diretamente. (iii) É preciso **impor $T = R(1)$**.
+
+**Estudo preliminar.** Os dados foram gerados pelo modelo OE com PRBS de $\pm0{,}02$, 6000 amostras, $p=6$ e $f=25$, e a avaliação foi feita no mesmo modelo, com 10 sementes:
+
+| Caso | $\Delta M$ (mediana e faixa) | margem de atraso | acomodação 5 % | $k_r$ vs. $R(1)$ |
+|:--|:-:|:-:|:-:|:-:|
+| RST pelo modelo OE (referência) | 0,59 | 3,1 $T_s$ | 0,8 ms | — |
+| SPC, 6 mV, $\lambda = 3\cdot10^4$ ($\bar\lambda\approx2$) | 0,576 (0,575–0,577) | 3,45 $T_s$ | 0,8 ms | +0,2 % |
+| SPC, 50 mV, $\lambda = 3\cdot10^4$ ($\bar\lambda\approx2$) | 0,786 (0,780–0,792) | 15,5 $T_s$ | 1,85 ms | **+35 %** (33,7–35,4) |
+| SPC, 6 mV, $\lambda = 10^3$ | 0,33 | 0,83 $T_s$ | 0,25 ms | — |
+
+: SPC → RST, estudo preliminar ($\bar\lambda = \lambda/(\operatorname{tr}(L_u^\top L_u)/f)$ é o $\lambda$ normalizado). {#tbl-spc}
+
+Três observações:
+
+- Com baixo ruído e $\lambda$ adequado, o SPC obtido **só de dados** iguala o RST projetado pelo modelo.
+- Com $\lambda$ pequeno, ele fica agressivo: o preditor "inverte" os modos rápidos, e a malha cruza o ganho unitário perto de Nyquist.
+- Com ruído alto, o viés torna o controlador mais conservador e cria o descasamento $k_r \neq R(1)$. Sem impor $T=R(1)$, isso geraria **erro estático de cerca de 35 % na variação da referência**.
+
+O SPC também não possui $H_R$, ou seja, não tem atenuação imposta em Nyquist. Impor partes fixas a um controlador preditivo por dados é uma questão de pesquisa em aberto.
+
+![SPC obtido só de dados e aplicado ao modelo OE, comparado ao RST pelo modelo.](imgs/plano_spc.png){#fig-spc width=95%}
+
+# Artigo 1 — Identificação OE e RST com *loop‑shaping* {#sec-a1}
+
+**Título sugerido.** *Output-Error Identification and Polynomial Loop-Shaping RST Control of a GaN Asynchronous Buck Converter: Modeling, Timing and Experimental Validation*
+
+**Problema (redação revisada).** Projetar controladores digitais a partir de dados exige um modelo que represente a **cadeia real** entre o duty e a medição: atraso computacional, PWM com registro‑sombra e condicionamento analógico. O ARX, embora simples, é enviesado por ruído de medição e pode introduzir polos espúrios. O OE é consistente nessas condições, mas exige otimização não linear.
+
+**Contribuições (revisadas).**
+
+1. Modelagem do atraso exato de duas amostras na F28379D (@prp-atraso) e sua confirmação por identificação.
+2. Análise do viés do ARX com ruído de medição (@prp-vies) e evidência experimental: polo espúrio, simulação e o **ensaio decisivo** com o RST projetado sobre o ARX × sobre o OE.
+3. Projeto PI × RST com $H_S$ e $H_R$, interpretação do RST como cancelamento (@prp-reducao) e validação em bancada com FIT de cerca de 97 % entre o medido e o previsto.
+4. Implementação sem salto (forma direta) com *anti‑windup*, e tempo de execução medido.
+
+**Seções.** I — Introdução; II — Hardware, temporização e modelo médio; III — ARX × OE (viés, Steiglitz–McBride, Levenberg–Marquardt, FIR); IV — PI e RST (margens, Bézout, sensibilidades); V — Resultados experimentais (rastreamento, carga, $V_s$, CPU); VI — Conclusões.
+
+**Checklist (em ordem).**
+
+1. **[Bancada — porta de entrada]** Osciloscópio no capacitor e no ADCINA3 durante o PRBS; identificar a rede de condicionamento e o seu modelo.
+2. **[Bancada]** Ensaio decisivo: RST projetado sobre o ARX × sobre o OE, nas mesmas condições.
+3. **[Bancada]** Degrau de carga (MOSFET + resistor em paralelo, $10 \to 5\ \Omega$) com o PI e o RST atuais.
+4. **[Bancada]** Repetir o PI e o RST na **mesma sessão**, com $V_s$ medido. Isso resolve a diferença de cerca de 16 % no ganho entre os dois ensaios.
+5. **[DSP]** Ler `tbctr_max` e, se necessário, o *CPU Timer*: tempo de cálculo do PI e do RST.
+6. **[Redação]** Template `IEEEtran`, com figuras do relatório técnico (sensibilidades, Nyquist, polos e zeros, medido × previsto).
+
+# Artigo 2 — LPV‑OE e LPV‑RST por cancelamento {#sec-a2}
+
+**Título sugerido.** *Load-Scheduled Output-Error LPV Identification and Bumpless Pole-Cancelling RST Control for a GaN Buck Converter*
+
+**Problema (revisado).** Em CCM, a tensão de entrada altera apenas o ganho e é compensada exatamente pela normalização (@prp-norm). A carga, por sua vez, altera os polos, o amortecimento e o ganho (@tbl-lpv-R), e a aproximação da DCM degrada qualquer controlador LTI. O artigo trata o envelope **dentro da CCM**, com margem para a fronteira.
+
+**Modelo LPV‑OE.** Com $\rho_k = [\bar R_k,\ V_{s,k}]^\top$, em que $\bar R_k$ é a carga estimada ($\bar v_o/\bar i_L$ filtrados), tem‑se
+$$
+y_k = q^{-2}\frac{B(q^{-1},\rho_k)}{F(q^{-1},\rho_k)}u_k + e_k ,\qquad
+f_i(\rho) = f_{i,0} + f_{i,1}\rho_1 + f_{i,2}\rho_1^2,\quad b_j(\rho) = (V_s+V_F)\,(b_{j,0} + b_{j,1}\rho_1),
+$$
+em que o fator $V_s+V_F$ vem da @prp-norm.
+
+**LPV‑RST por cancelamento.** Pela @prp-reducao, com $P(\rho) = P_2\,F(\rho)$,
+$$
+R(\rho) = r_0(\rho)\,H_R\,F(q^{-1},\rho),
+$$
+com $S'(\rho)$ e $r_0(\rho)$ dados pela @eq-reduzida (sistema $6\times6$),
+ou só $r_0(\rho) = r_0^\star/g(\rho)$ quando apenas o ganho varia. A realização é a **direta** (@prp-bumpless), com *anti‑windup* pelos $u$ saturados.
+
+**Comparações (benchmark).** Quatro controladores: PI; RST fixo; RST com **normalização por $V_s$** (linha de base); LPV‑RST por cancelamento (escala de $R$ e $A(\rho)$). As métricas são ITAE, sobressinal e afundamento, acomodação, $\Delta M$ mínimo no envelope e tempo de CPU.
+
+**Checklist.**
+
+1. **[Hardware]** Canais de ADC para $V_s$ e $i_L$ (ou corrente da fase A) e calibração de cada um.
+2. **[Bancada]** PRBS em grade $R\in\{5, 7{,}5, 10, 15, 20\}\ \Omega$ × $V_s \in \{24, 27, 30\}$ V, com verificação da CCM (corrente mínima > 0 com margem).
+3. **[Python]** LPV‑OE local (interpolação) e global (estimação direta). A validação deve usar **trajetórias variantes no tempo**, porque o FIT local não garante a dinâmica LPV [@toth2010].
+4. **[Python]** LPV‑RST: $\Delta M(\rho)$ em grade densa, teste de estabilidade quadrática e taxa máxima admissível de $\rho$.
+5. **[DSP]** Implementação: avaliação de $F(\rho)$, escala de $R$ e, se necessário, resolução do sistema 6×6 em float32. Medir o tempo de execução.
+6. **[Bancada]** Degraus e rampas de $V_s$ e de carga, comparando os quatro controladores.
+
+# Artigo 3 — Controle preditivo por dados com *loop‑shaping* {#sec-a3}
+
+**Título sugerido.** *From Data to Polynomial Control: Loop-Shaped Data-Enabled Predictive Control as an Embeddable RST Law for a GaN Buck Converter*
+
+**Motivação.** O DeePC e o SPC dispensam um modelo paramétrico, mas resolver um problema de otimização a cada 50 µs não cabe no C28x. Além disso, a robustez desses controladores raramente é analisada com as ferramentas clássicas. A @prp-spc mostra que, sem restrições, o SPC **é** um RST. Isso permite, ao mesmo tempo, (i) embarcar o controlador com o custo de um RST e (ii) aplicar *loop‑shaping* e certificação de margens a um controlador obtido só de dados.
+
+**Contribuições.**
+
+1. Equivalência explícita SPC/DeePC sem restrições ↔ RST, com ação integral por dados incrementais e a condição $T = R(1)$ para erro estático nulo.
+2. Análise do viés do preditor sob ruído de medição (paralelo com o ARX, @prp-vies) e mitigação: variáveis instrumentais, regularização ($\lambda$ normalizado) e imposição de $T=R(1)$.
+3. **Partes fixas em controladores preditivos por dados:** impor $H_R$ (atenuação em Nyquist) e $H_S$ por parametrização restrita, ou por penalização ponderada em frequência sobre $\Delta u$.
+4. Validação experimental: SPC‑RST × RST pelo OE × PI, com as mesmas métricas e o mesmo firmware (só os coeficientes mudam).
+
+**Aderência.** O artigo usa a mesma bancada, o mesmo firmware RST (sem modificações estruturais) e os mesmos dados de ensaio. Ele dialoga com a linha de pesquisa em controle baseado em dados (DeePC/Koopman) [@willems2005; @coulson2019].
+
+**Checklist.**
+
+1. **[Python]** SPC → RST sobre os **dados reais** (`Testeident_02.csv`), avaliado sobre o modelo OE e sobre o ARX.
+2. **[Teoria]** Formular a imposição de $H_R$ e de $T=R(1)$ como problema de mínimos quadrados restrito; estudar variáveis instrumentais no preditor.
+3. **[Bancada]** Ensaiar o SPC‑RST com o `Firmware_RST` (troca apenas do `controle_rst.h`).
+4. **[Extensão]** DeePC com restrições do duty resolvido offline como lei explícita por regiões, se o número de regiões for pequeno.
+
+**Alternativa de curto prazo.** Um artigo **educacional e de reprodutibilidade** (por exemplo, *IEEE Transactions on Education* ou *IEEE Latin America Transactions*). O tema seria uma sequência de laboratório completa e de baixo custo (identificação ARX/OE, projeto PI/RST e validação em DSP), com dados e códigos abertos. É o artigo de menor risco e aproveita integralmente o material existente.
+
+# Cronograma integrado
+
+| Semanas | Atividade | Entregável |
+|:-:|:--|:--|
+| 1 | Osciloscópio no ADCINA3 e no capacitor; modelo da rede de medição | **Decisão sobre o descasamento** (porta de entrada) |
+| 2–3 | Ensaio decisivo ARX × OE; degrau de carga; PI e RST na mesma sessão; tempo de CPU | Dados finais do artigo 1 |
+| 4–6 | Redação em `IEEEtran` | **Submissão do artigo 1** |
+| 5–7 | SPC → RST com dados reais; imposição de $T=R(1)$ e de $H_R$ (em paralelo) | Simulações do artigo 3 |
+| 8 | Ensaio do SPC‑RST na bancada | Dados do artigo 3 |
+| 7–10 | Canais de $V_s$ e $i_L$; chaveamento de carga; grade de PRBS | Banco de dados LPV |
+| 9–11 | Redação do artigo 3 | **Submissão do artigo 3** |
+| 11–14 | LPV‑OE (local e global); LPV‑RST por cancelamento; estabilidade com taxa limitada | Modelos e controladores LPV |
+| 15–17 | Implementação embarcada e ensaios de $V_s$ e de carga | Dados do artigo 2 |
+| 18–20 | Redação e revisão | **Submissão do artigo 2** |
+
+: Cronograma de 20 semanas. O artigo 3 entra antes do 2 porque reaproveita o hardware atual. {#tbl-crono}
+
+# Riscos e mitigação
+
+| Risco | Impacto | Mitigação |
+|:--|:--|:--|
+| O descasamento ser um problema de montagem ou medição | reescrita da narrativa do artigo 1 | tratar como resultado ("o modelo identificado captura a cadeia de medição") e modelar a rede |
+| O ensaio ARX × OE não mostrar diferença na bancada | contribuição 2 do artigo 1 enfraquece | apoiar‑se na @prp-vies, na simulação e no polo espúrio; ensaiar com amplitude de PRBS menor (SNR menor) |
+| A DCM ser atingida nos ensaios LPV | não linearidade forte | limitar o envelope; monitorar a corrente mínima; limitar a taxa da referência |
+| A carga $R$ não ser estimável com precisão | escalonamento ruim | usar a corrente filtrada como $\rho$; validar a robustez a erro em $\rho$ |
+| O SPC ser sensível ao ruído real | artigo 3 com resultados fracos | variáveis instrumentais; $\lambda$ normalizado; impor $T=R(1)$; usar mais dados |
+| Prazos de submissão | atraso | priorizar o artigo 1 e a alternativa educacional |
+
+: Principais riscos. {#tbl-riscos}
+
+# Referências {.unnumbered}
+
+::: {#refs}
+:::
+
+---
+references:
+- id: ljung1999
+  type: book
+  author: [{family: Ljung, given: Lennart}]
+  title: "System Identification: Theory for the User"
+  edition: 2
+  publisher: Prentice Hall
+  issued: {year: 1999}
+- id: landau2006
+  type: book
+  author: [{family: Landau, given: Ioan Doré}, {family: Zito, given: Gianluca}]
+  title: "Digital Control Systems: Design, Identification and Implementation"
+  publisher: Springer
+  issued: {year: 2006}
+- id: steiglitz1965
+  type: article-journal
+  author: [{family: Steiglitz, given: K.}, {family: McBride, given: L. E.}]
+  title: "A technique for the identification of linear systems"
+  container-title: "IEEE Transactions on Automatic Control"
+  volume: 10
+  issue: 4
+  page: 461-464
+  issued: {year: 1965}
+- id: rugh2000
+  type: article-journal
+  author: [{family: Rugh, given: Wilson J.}, {family: Shamma, given: Jeff S.}]
+  title: "Research on gain scheduling"
+  container-title: "Automatica"
+  volume: 36
+  issue: 10
+  page: 1401-1425
+  issued: {year: 2000}
+- id: toth2010
+  type: book
+  author: [{family: Tóth, given: Roland}]
+  title: "Modeling and Identification of Linear Parameter-Varying Systems"
+  publisher: Springer
+  collection-title: "Lecture Notes in Control and Information Sciences"
+  volume: 403
+  issued: {year: 2010}
+- id: willems2005
+  type: article-journal
+  author: [{family: Willems, given: Jan C.}, {family: Rapisarda, given: Paolo}, {family: Markovsky, given: Ivan}, {family: De Moor, given: Bart L. M.}]
+  title: "A note on persistency of excitation"
+  container-title: "Systems & Control Letters"
+  volume: 54
+  issue: 4
+  page: 325-329
+  issued: {year: 2005}
+- id: coulson2019
+  type: paper-conference
+  author: [{family: Coulson, given: Jeremy}, {family: Lygeros, given: John}, {family: Dörfler, given: Florian}]
+  title: "Data-enabled predictive control: In the shallows of the DeePC"
+  container-title: "Proceedings of the European Control Conference (ECC)"
+  issued: {year: 2019}
+- id: erickson2001
+  type: book
+  author: [{family: Erickson, given: Robert W.}, {family: Maksimović, given: Dragan}]
+  title: "Fundamentals of Power Electronics"
+  edition: 2
+  publisher: Kluwer Academic
+  issued: {year: 2001}
+nocite: |
+  @landau2006, @steiglitz1965, @erickson2001
+---

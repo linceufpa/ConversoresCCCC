@@ -8,3 +8,5 @@ Ver [Plano de Trabalho](Plano/PlanoIC01.qmd) para objetivos, metodologia e
 cronograma completos.
 
 🔗 Site: https://raphateixeira.github.io/ConversoresCCCC/#buck
+
+Ensaios de bancada da montagem no braço do inversor GaN (identificação, PI e RST): `Ensaios/BuckBracoInversorBancada/` (ex-`EnsaiosBuck`, incorporado em 2026-12-06).

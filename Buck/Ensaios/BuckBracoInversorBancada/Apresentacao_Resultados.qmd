@@ -1,0 +1,162 @@
+---
+title: "Conversor Buck: identificação OE e controle PI e RST"
+subtitle: "Resultados experimentais na LaunchPad F28379D + BOOSTXL-3PHGANINV"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+format: rtx-revealjs
+---
+
+# Sistema
+
+- Bancada
+- Calibração
+- Curva estática
+
+## Bancada: buck assíncrono no braço A {.small-slide}
+
+![](imgs/circuito_buck.svg){.nostretch width=1350 fig-alt="Circuito do buck"}
+
+| $V_s$ | $L$ | $C$ | $R$ | $F_s$ | $d_0$ | $V_o$ em $d_0$ |
+|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| 30 V | 470 µH | 41,7 µF | 10 Ω | 20 kHz | 0,30 | 6,3 V (multímetro) |
+
+: Chave superior chaveando (EPWM1A), inferior aberta: roda livre pela condução reversa do GaN {tbl-colwidths="[13,13,13,13,13,13,22]"}
+
+## Calibração e curva estática {.small-slide}
+
+![](imgs/curva_estatica.png){.nostretch width=820}
+
+- Leitura do ADC calibrada com multímetro: **$V_o = 6{,}51\,V_{pino} - 1{,}20$ V** (o fator 10 do divisor nominal não conferia)
+- Curva estática é uma **reta** ($V_o = 28{,}0\,d - 2{,}11$): CCM, com $V_F \approx 2{,}44$ V e $r \approx 1{,}6\ \Omega$ em série
+
+# Identificação
+
+- Ensaio PRBS
+- ARX × OE
+- Modelo OE
+
+## Ensaio de identificação (PRBS ±0,02) {.small-slide}
+
+![](imgs/real_Testeident_02_dados.png){.nostretch width=920}
+
+PRBS de 10 bits (bit de 250 µs) em torno de $d=0{,}30$; 1500 amostras de 50 µs; leitura calibrada em volts reais.
+
+## Por que um modelo com erro na saída (OE) {.small-slide}
+
+![](imgs/arx_oe_blocos.svg){.nostretch width=1050 fig-alt="ARX e OE"}
+
+- **ARX:** minimiza o erro de predição de 1 passo (usa $y$ medido) → enviesado quando o ruído está na **medição**
+- **OE:** minimiza o erro de **simulação** (usa a própria saída simulada) → é o que um controlador precisa
+- Nos dados reais: OE 3‑3‑2 com **94,7 %** de ajuste; ARX 3‑3‑2 com 93,8 % e um 3º polo espúrio ($z<0$)
+
+## Modelo OE identificado {.small-slide}
+
+$$
+G(z)=\frac{z^{-2}\,\big(19{,}033 - 32{,}328\,z^{-1} + 13{,}795\,z^{-2}\big)}{1 - 2{,}34035\,z^{-1} + 1{,}84864\,z^{-2} - 0{,}49146\,z^{-3}}
+$$
+
+:::: {.columns}
+::: {.column width="40%"}
+| Grandeza | Valor |
+|:--|--:|
+| Ganho DC | 29,7 V |
+| Polos | 884 Hz, $\zeta=0{,}72$; $-6196$ rad/s |
+| Atraso | 2 amostras |
+| Ajuste (validação) | 94,7 % |
+:::
+::: {.column width="60%"}
+![](imgs/real_Testeident_02_degrau.png){.nostretch width=780}
+:::
+::::
+
+A resposta tirada direto dos dados (FIR, sem estrutura) coincide com o OE. O modelo médio físico acerta o ganho, mas é mais lento.
+
+# Controladores
+
+- PI
+- RST
+- Previsão
+
+## PI e RST sobre o mesmo modelo OE {.small-slide}
+
+| | PI | RST |
+|:--|:--|:--|
+| Lei | $u_k=u_{k-1}+q_0e_k+q_1e_{k-1}$ | $S(q^{-1})u=T\,r-R(q^{-1})\,y$ |
+| Projeto | busca de $(K_p, K_i)$ com margens mínimas | alocação de polos (Bézout) |
+| Parâmetros | $K_p=0{,}0060$, $K_i=126$ s⁻¹ | polos: 700 Hz ($\zeta=1$) × planta × 0,4; integrador em $S$; $T=R(1)$ |
+| Margem de fase · ganho | 60° · 10,9 dB | 54° · 8,5 dB |
+| Margem de módulo · atraso | 0,60 · 3,1 $T_s$ | 0,59 · 3,1 $T_s$ |
+| Firmware | fecha a malha sem salto · duty em [0,10; 0,38] · anti-windup | idem (anti-windup com os $u$ saturados) |
+
+: Mesmas metas: margem de módulo ≥ 0,5, margem de atraso ≥ 1 $T_s$, estabilidade com ARX, OE do ensaio 1 e ganho ±20 % {tbl-colwidths="[20,40,40]"}
+
+# Resultados na bancada
+
+- PI
+- RST
+- Comparação
+
+## PI na bancada (`dados_pi.csv`) {.small-slide}
+
+![](imgs/mf_Dados_pi.png){.nostretch width=880}
+
+Medido (pontos) × previsto pelo modelo OE com o mesmo PI (linha): **ajuste de 97,1 %**, incluindo o vale após o degrau de subida.
+
+## RST na bancada (`dados_rst.csv`) {.small-slide}
+
+![](imgs/mf_dados_rst.png){.nostretch width=880}
+
+Medido × previsto: **ajuste de 96,7 %**. Resposta suave, sem o vale do PI.
+
+## PI × RST medidos {.small-slide}
+
+![](imgs/mf_comparacao.png){.nostretch width=1050}
+
+O PI reage mais rápido (parcela proporcional sobre o erro) e passa por um vale; o RST sobe de forma suave (sem "chute" na referência). Os dois acomodam em ≈ 1 ms.
+
+## Resultados: medido × previsto {.small-slide}
+
+| | PI medido | PI previsto | RST medido | RST previsto |
+|:--|:-:|:-:|:-:|:-:|
+| Subida (10–90 %) | 0,25 ms | 0,25 ms | 0,55 ms | 0,50 ms |
+| Sobressinal (subida / descida) | 0 / 0,4 % | 0 / 0 % | 3,8 / 3,2 % | 2,3 / 2,3 % |
+| Acomodação (5 %) | 0,95–1,0 ms | 1,0 ms | 0,85–0,9 ms | 0,8 ms |
+| Erro em regime | < 0,1 mV | 0 | 0,3 mV | 0 |
+| Ruído em $v_o$ (rms) | 5,7 mV | — | 7,1 mV | — |
+| Ajuste medido × previsto | **97,1 %** | | **96,7 %** | |
+
+: Métricas na janela de 2 ms após cada degrau, sobre o sinal suavizado (média de 5 amostras) {tbl-colwidths="[28,18,18,18,18]"}
+
+## A planta mudou entre os ensaios {.small-slide}
+
+| | Ensaio PI | Ensaio RST |
+|:--|:-:|:-:|
+| Duty para regular 6,3 V | 0,3006 | **0,3312** |
+| Ganho $\Delta v_o/\Delta d$ medido | 30,1 | **25,2** |
+| $V_s$ equivalente (modelo médio com as perdas medidas) | 30,0 V | **27,0 V** |
+| Ajuste com o modelo de projeto · com o ganho corrigido | 97,1 % · 97,1 % | 96,7 % · 97,0 % |
+| Variação máx. do duty: medida · prevista com ganho corrigido | 0,017 · 0,017 | 0,020 · 0,020 |
+
+: {tbl-colwidths="[48,26,26]"}
+
+- No ensaio do RST a planta tinha **≈ 16 % menos ganho**: equivale a $V_s \approx 27$ V (a confirmar na fonte)
+- A malha fechada **absorveu** a mudança: o caso "ganho ×0,8" estava entre os testes de robustez do projeto
+
+# Conclusões
+
+## Conclusões {.small-slide}
+
+- **Identificação:** o modelo OE 3‑3‑2, com leitura calibrada, descreve a planta real (94,7 %); o atraso de 2 amostras se confirma
+- **Projeto pelo modelo:** PI e RST projetados só com o OE funcionaram na primeira tentativa; a resposta medida bate com a prevista (**97 %**)
+- **Erro em regime nulo** nos dois, duty longe da saturação e da DCM, ruído de ≈ 6–7 mV (≈ 1 LSB)
+- **PI × RST:** acomodação semelhante (≈ 1 ms); o RST é mais suave e permite escolher os polos; o PI é mais simples
+- **Robustez:** com a planta 16 % mais fraca no ensaio do RST, o desempenho praticamente não mudou
+
+## Em aberto e próximos passos {.small-slide}
+
+- **Modelo físico × identificado:** o modelo médio acerta o ganho estático, mas o sinal lido pelo ADC responde ≈ 2× mais rápido. Conferir no osciloscópio o caminho até o ADCINA3 (pino × capacitor durante o PRBS)
+- **Condições de ensaio:** a planta mudou ≈ 16 % entre os ensaios do PI e do RST, e a calibração teve offset de ≈ 0,18 V. Medir $V_s$ e $V_o$ com multímetro no início de cada ensaio
+- **Controladores mais rápidos:** o ruído real (≈ 6 mV) é muito menor que o suposto no projeto (0,11 V); há espaço para acelerar, respeitando as margens de módulo e de atraso
+- **Repetibilidade:** repetir PI e RST na mesma sessão, com o mesmo $V_s$, para uma comparação direta
+
+{{< include _encerramento-rtx.qmd >}}

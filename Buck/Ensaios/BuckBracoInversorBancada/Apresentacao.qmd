@@ -1,0 +1,445 @@
+---
+title: "Conversor Buck em malha aberta"
+subtitle: "Modelo médio, identificação ARX e firmware PRBS na LaunchPad F28379D"
+author: "Prof. Dr. Raphael Teixeira"
+institute: "Universidade Federal do Pará"
+format: rtx-revealjs
+---
+
+# Montagem
+
+- Buck no braço A
+- Parâmetros
+- Ponto de operação
+
+## Buck assíncrono no braço A {.small-slide}
+
+![](imgs/circuito_buck.svg){.nostretch width=1450 fig-alt="Circuito do buck"}
+
+- BOOSTXL-3PHGANINV, braço A: chave superior chaveia, a **inferior fica aberta** (roda livre pelo GaN, $V_F\approx 2\text{–}3$ V)
+- **Entrada:** razão cíclica $d$ (CMPA/TBPRD, 20 kHz) · **Saída:** $v_o$ no ADCINA3
+
+## Parâmetros e ponto de operação {.small-slide}
+
+:::: {.columns}
+::: {.column width="44%"}
+| Parâmetro | Valor |
+|:--|--:|
+| $F_s$ · $d_0$ | 20 kHz · 0,30 |
+| $V_s$ | 30 V |
+| $L$ | 470 µH |
+| $C$ | 41,67 µF |
+| $R$ | 10 Ω |
+| $R_1$ · $R_2$ · $C_1$ | 27 kΩ · 3 kΩ · 100 nF |
+:::
+::: {.column width="56%"}
+| Verificação | Resultado |
+|:--|--:|
+| $V_o$ ideal ($d V_s$) | 9,0 V |
+| $V_o$ com $V_F=2{,}5$ V | [7,25 V]{.hl} |
+| $I_L=V_o/R$ | 0,725 A |
+| $\Delta i_L$ (pico a pico) | 0,73 A |
+| $L_{crit}=(1-d)R/2F_s$ | 175 µH < 470 µH (CCM) |
+| Pino do ADC ($V_o/10$) | 0,725 V |
+:::
+::::
+
+[$V_F$ é **estimada**: calibre medindo $V_o$ com multímetro em $d=0{,}30$.]{.muted}
+
+# Modelo médio
+
+- Dois estados
+- Pequenos sinais
+- Sensor
+
+## Modelo médio em espaço de estados (CCM)
+
+::: {.eqx}
+$$
+\eq{a}{L\,\dot i_L} = \eq{b}{d\,V_s} - \eq{c}{(1-d)\,V_F} - \eq{d}{v_o},
+\qquad
+\eq{e}{C\,\dot v_o} = i_L - \frac{v_o}{R}
+$$
+
+::: {.eqx-text}
+A [tensão no indutor]{.t-a} é a média de duas etapas: a [chave superior fechada]{.t-b .fragment .lightup} aplica $V_s$; com ela aberta, a [roda livre pelo GaN]{.t-c .fragment .lightup} aplica $-V_F$. Ambas descontam a [tensão de saída]{.t-d .fragment .lightup}; o capacitor integra a diferença entre $i_L$ e a corrente da carga.
+:::
+:::
+
+::: {.takeaway .fragment}
+Equilíbrio: $V_o = d\,(V_s+V_F)-V_F$; com $d_0=0{,}30$: [7,25 V]{.num} [0,725 A no indutor]{.label}
+:::
+
+## Pequenos sinais: $G_{vd}(s)$ {.small-slide}
+
+::: {.eqx}
+$$
+\eq{a}{G_{vd}(s)} = \frac{\eq{b}{(V_s+V_F)}\,\eq{c}{\omega_0^2}}{s^2+\eq{d}{2\zeta\omega_0}\,s+\eq{c}{\omega_0^2}}
+$$
+:::
+
+:::: {.columns}
+::: {.column width="38%"}
+| Grandeza | Valor |
+|:--|--:|
+| Ganho DC | 32,5 V |
+| $f_0=\omega_0/2\pi$ | 1137 Hz |
+| $\zeta=1/(2RC\omega_0)$ | [0,168]{.hl} |
+| Polos | $-1200\pm j7045$ |
+:::
+::: {.column width="62%"}
+![](imgs/degrau_modelo.png){.nostretch width=820}
+:::
+::::
+
+Planta **pouco amortecida**: um degrau em $d$ excita uma oscilação de ≈ 1,1 kHz.
+
+## O sensor entra na planta identificada {.small-slide}
+
+O divisor com $C_1$ em $R_2$ é um filtro passa-baixas:
+
+$$
+H(s)=\frac{0{,}1}{\tau s+1},\qquad \tau=(R_1\parallel R_2)\,C_1=270\,\mu\text{s}
+$$
+
+- Polo do sensor em [589 Hz]{.hl}, **abaixo** da ressonância LC (1137 Hz)
+- O ADC enxerga $G_{vd}(s)\,H(s)$: **3ª ordem** ⇒ o ARX precisa de $n_a=3$
+- Para o projeto do controlador, a planta é **planta × sensor**; reduzir $C_1$ afasta o polo
+
+# Identificação
+
+- Entrada PRBS
+- ARX
+- Validação
+
+## Entrada: PRBS em torno de $d=0{,}30$ {.small-slide}
+
+- LFSR de 10 bits (polinômio $[10\;7\;0]$, semente `0x3FF`)
+- Bit = 5 amostras ($T_b=250\,\mu$s) · $T_s=50\,\mu$s · 1500 amostras (75 ms)
+- Duty $0{,}30\pm$ `PRBS_AMP` (±0,02 ⇒ CMPA = 750 ± 50)
+- **Atraso:** o ADC amostra em TBCTR = 0 e o CMPA em sombra só carrega no zero seguinte
+
+::: {.takeaway .fragment}
+O duty escrito após a amostra $k$ aparece em $v_o$ a partir de $k+2$: [$n_k=2$]{.num} [atraso no ARX]{.label}
+:::
+
+## Por que ±0,02? {.small-slide}
+
+| Amplitude | Períodos em DCM | Ajuste: modelo médio | Ajuste: ARX 3‑3‑2 |
+|:-:|:-:|:-:|:-:|
+| ±0,01 | 0 % | 98 % | 62 % |
+| [±0,02]{.hl} | 7 % | 82 % | 75 % |
+| ±0,03 | 14 % | 67 % | 78 % |
+| ±0,05 | 24 % | 49 % | 73 % |
+
+: Simulação do ensaio, ajuste na validação {tbl-colwidths="[16,24,30,30]"}
+
+- **Amplitude alta:** a corrente chega a zero (chave inferior aberta), a DCM invalida o modelo linear
+- **Amplitude baixa:** o SNR cai e o ARX (mínimos quadrados, ruído na saída) fica enviesado
+- ±0,02 é o compromisso entre os dois
+
+## Dados do ensaio (simulados) {.small-slide}
+
+![](imgs/dados_prbs.png){.nostretch width=1050}
+
+**Dados simulados** (preview do ensaio: chaveamento exato, ADC de 12 bits, ruído). Com `prbs_buck_d30.csv`, o mesmo script usa os dados reais.
+
+## ARX: escolha da estrutura {.small-slide}
+
+$$
+A(q^{-1})\,y_k=B(q^{-1})\,u_{k-n_k}+e_k,\qquad
+\hat\theta=\arg\min\sum_k e_k^2
+$$
+
+| $n_a$ | $n_b$ | $n_k$ | Ajuste (validação) |
+|:-:|:-:|:-:|:-:|
+| 2 | 2 | 2 | 49,7 % |
+| 2 | 3 | 2 | 62,8 % |
+| 3 | 3 | 1 | 74,5 % |
+| [3]{.hl} | [3]{.hl} | [2]{.hl} | [74,5 %]{.hl} |
+| 3 | 4 | 2 | 75,8 % |
+
+: Variáveis de desvio · 1000 amostras para identificar, 500 para validar {tbl-colwidths="[15,15,15,55]"}
+
+O salto de $n_a=2$ para $3$ confirma o polo do **sensor**: escolhemos ARX **3‑3‑2**.
+
+## Validação {.small-slide}
+
+![](imgs/validacao_arx.png){.nostretch width=1000}
+
+Sem DCM (±0,05) o ARX chega a 92 %; a ±0,01 (SNR baixo) cai a 62 %. O limite de ≈ 75 % é sobretudo o **viés do ARX**; a DCM contribui menos. O OE resolve (seção seguinte).
+
+## Resposta em frequência {.small-slide}
+
+![](imgs/bode.png){.nostretch width=900}
+
+O ARX reproduz o pico e o atraso na faixa útil (< 2 kHz); acima, o polo real é mal determinado.
+
+## Polos: modelo × ARX {.small-slide}
+
+| | Modelo médio | ARX 3‑3‑2 |
+|:--|:-:|:-:|
+| Ganho DC | 32,5 | 25,9 |
+| Par complexo [rad/s] | $-1200\pm j\,7045$ | $-1849\pm j\,5637$ |
+| Polo real [rad/s] | $-3704$ (sensor) | $-15335$ |
+
+: Polos equivalentes em $s$ {tbl-colwidths="[36,32,32]"}
+
+::: {.takeaway .fragment}
+O ARX acerta a ordem e o atraso; o déficit de ganho (25,9 × 32,5) vem sobretudo do **viés do ARX** (a ±0,01, sem DCM, o ganho é ainda menor), com a DCM em segundo plano.
+:::
+
+# ARX × OE
+
+- Onde entra o ruído
+- Preditor
+- Identificação
+- Resultado
+
+## Onde entra o ruído? {.small-slide}
+
+![](imgs/arx_oe_blocos.svg){.nostretch width=1150 fig-alt="Diagrama de blocos ARX e OE"}
+
+- **ARX** (*AutoRegressive with eXogenous input*): o ruído passa pela **mesma dinâmica** $1/A$ da planta (perturbação *dentro* do sistema)
+- **OE** (*Output Error*): a planta $B/F$ gera uma saída limpa $x$ e o ruído **soma na medição**
+- No buck, o ruído dominante é do **ADC**, ou seja, entra na saída: é a hipótese do **OE**
+
+## O que cada modelo usa para prever $y_k$ {.small-slide}
+
+::: {.eqx}
+$$
+\begin{aligned}
+\textbf{ARX:}&\quad \hat y_k = -\textstyle\sum_{i=1}^{3} a_i\,\eq{a}{y_{k-i}} + \sum_{j=1}^{3} b_j\,u_{k-1-j}\\[4pt]
+\textbf{OE:}&\quad \hat y_k=\hat x_k = -\textstyle\sum_{i=1}^{3} f_i\,\eq{b}{\hat x_{k-i}} + \sum_{j=1}^{3} b_j\,u_{k-1-j}
+\end{aligned}
+$$
+
+::: {.eqx-text}
+O ARX usa as [saídas **medidas**]{.t-a} no passado: $\hat y_k=\varphi_k^{\top}\theta$ é **linear** nos parâmetros. O OE usa as [suas próprias saídas **simuladas**]{.t-b}, que dependem de $f_1,f_2,f_3$: o erro é **não linear** nos parâmetros.
+:::
+:::
+
+- **ARX → mínimos quadrados, solução fechada:** $\ \hat\theta=(\Phi^{\top}\Phi)^{-1}\Phi^{\top}Y$
+- **OE → otimização iterativa:** $\ \hat\theta=\arg\min_{\theta}\sum_k\big(y_k-\hat x_k(\theta)\big)^2$
+
+## Predição de 1 passo × simulação livre {.small-slide}
+
+![](imgs/pred_vs_sim.png){.nostretch width=1050}
+
+O MQ do ARX minimiza o erro de **predição de 1 passo** (97 % aqui), pois sempre "corrige" com o $y$ medido. O controlador precisa do modelo **rodando sozinho** (simulação livre: 75 %). O OE minimiza diretamente o erro de simulação.
+
+## Por que o ARX fica enviesado neste ensaio {.small-slide}
+
+::: {.eqx .deriv}
+::: {.step}
+[Sistema real (ruído $v$ do ADC na saída):]{.why} [$y=\dfrac{B}{F}\,u+v$]{.rhs}
+:::
+::: {.step .fragment}
+[Multiplicando por $F$ para escrever como ARX:]{.why} [$F\,y=B\,u+\eq{c}{F\,v}$]{.rhs}
+:::
+::: {.step .fragment}
+[O "erro de equação" não é branco:]{.why} [$\eq{c}{e_k = v_k+f_1v_{k-1}+f_2v_{k-2}+f_3v_{k-3}}$]{.rhs}
+:::
+:::
+
+- $e_k$ fica **correlacionado** com os regressores $y_{k-1},y_{k-2},y_{k-3}$ (que contêm $v_{k-1},\dots$) ⇒ $E[\varphi_k e_k]\neq0$ ⇒ MQ **enviesado**
+- Polos perto de $z=1$ (amostragem rápida) pioram: $|A(e^{j\pi})|\approx 5{,}2$ amplifica o ruído de alta frequência
+- O viés puxa o ganho DC para baixo (25,9 × 32,5) e "achata" a ressonância
+
+## Como o OE é identificado {.small-slide}
+
+1. **Chute inicial:** ajusta um ARX (mínimos quadrados) e pega $\hat F=A$, $\hat B$
+2. **Steiglitz–McBride:** filtra $u$ e $y$ por $1/\hat F$ e refaz o ARX. Se $\hat F\approx F$:
+   $$F\,(y/\hat F) = B\,(u/\hat F) + \underbrace{(F/\hat F)\,v}_{\approx\,v\ \text{branco}}$$
+   o erro volta a ser branco e o MQ deixa de ter viés; repete até convergir
+3. **Refino:** Gauss–Newton / Levenberg–Marquardt no erro de simulação $\sum_k(y_k-\hat x_k)^2$
+
+::: {.callout-caution title="Cuidados"}
+Problema não convexo: pode cair em mínimos locais, e $F$ precisa continuar estável durante as iterações. Por isso o chute pelo ARX importa. No MATLAB: `oe(dados, [nb nf nk])`; no script Python: `oe_fit` (`least_squares`).
+:::
+
+## Resultado: OE × ARX na validação {.small-slide}
+
+![](imgs/validacao_oe.png){.nostretch width=1050}
+
+Mesmos dados (simulados), mesma estrutura 3‑3‑2, mesmo atraso $n_k=2$. MATLAB (`oe`) e Python dão o mesmo resultado.
+
+## Polos e ganho: o OE recupera a planta {.small-slide}
+
+| | Modelo médio | ARX 3‑3‑2 | OE 3‑3‑2 |
+|:--|:-:|:-:|:-:|
+| Ajuste (validação) | 82,5 % | 74,5 % | [88,3 %]{.hl} |
+| Ganho DC | 32,5 | 25,9 | [32,5]{.hl} |
+| Par complexo [rad/s] | $-1200\pm j\,7045$ | $-1849\pm j\,5637$ | $-1499\pm j\,6968$ |
+| Polo real [rad/s] | $-3704$ (sensor) | $-15335$ | [$-3688$]{.hl} |
+
+: Polos equivalentes em $s$ · PRBS ±0,02 {tbl-colwidths="[28,24,24,24]"}
+
+- O OE encontra o polo do **sensor** (589 Hz) e o ganho certo; o ARX não
+- A ±0,01 (sem DCM): **ARX 62 % × OE 98 %**, ou seja, o limite era o viés, não o método de ensaio
+- A diferença restante do OE (amortecimento um pouco maior) vem da DCM nos 7 % de períodos
+
+## Resposta em frequência: OE × ARX {.small-slide}
+
+![](imgs/bode_oe.png){.nostretch width=900}
+
+O OE fica sobre o modelo médio em ganho, pico e fase até ≈ 5 kHz.
+
+## Quando usar cada um {.small-slide}
+
+| | ARX | OE |
+|:--|:--|:--|
+| Ruído suposto | dentro da dinâmica ($e/A$) | na medição ($+\,e$) |
+| Preditor | usa $y$ medido | usa a própria saída simulada |
+| Estimação | MQ: fechada, rápida, solução única | iterativa, não convexa, precisa de chute |
+| Ruído de medição | **viés** em $G$ | sem viés em $G$ |
+| Bom para | chute inicial, RLS/adaptativo, preditor curto | modelo de projeto: polos, Bode, PI, LQR |
+
+: {tbl-colwidths="[22,39,39]"}
+
+::: {.takeaway .fragment}
+Para projetar o controlador do buck: **$G(z)=B(z)/F(z)$ do OE 3‑3‑2**. O ARX continua útil como chute inicial e em algoritmos recursivos.
+:::
+
+# Ensaio real
+
+- Calibração
+- Dados
+- ARX × OE
+- Modelo para o controlador
+
+## Quem é quem: os modelos comparados {.small-slide}
+
+| Nome nos gráficos | Origem | Para que serve |
+|:--|:--|:--|
+| [Médio nominal]{style="color:#2E9C6B"} | físico, valores de projeto ($V_F=2{,}5$ V estimado, filtro de 589 Hz) | referência teórica |
+| [Simulado chaveado]{style="color:#2E9C6B"} | físico, PWM período a período, mesmos valores | confere o modelo médio |
+| [Médio atualizado]{style="color:#D27A22"} | físico, com $V_F=2{,}44$ V e $r=1{,}6\ \Omega$ **medidos** | testa as perdas medidas |
+| [ARX 3‑3‑2]{style="color:#D0473B"} | caixa-preta: mínimos quadrados no PRBS | comparação |
+| [OE 3‑3‑2]{style="color:#1B365D"} | caixa-preta: erro de simulação no PRBS | **modelo do controlador** |
+
+: Seções 03–04: dados simulados · seção 05: ensaio real · "FIR" nos gráficos é a resposta tirada direto dos dados, para conferir os modelos {tbl-colwidths="[22,52,26]"}
+
+## Calibração do ADC e curva estática {.small-slide}
+
+![](imgs/curva_estatica.png){.nostretch width=860}
+
+- Multímetro no capacitor × `pino_media` (modo de medição contínua): **$V_o = 6{,}51\,V_{pino} - 1{,}20$ V** (erro ≤ 0,035 V). O fator 10 do divisor nominal não confere com a placa
+- Curva estática é uma **reta**, $V_o = 28{,}0\,d - 2{,}11$: o conversor está em **CCM**, com $V_F \approx 2{,}44$ V e $r \approx 1{,}6\ \Omega$ em série
+
+## Dados do ensaio (`Testeident_02.csv`) {.small-slide}
+
+![](imgs/real_Testeident_02_dados.png){.nostretch width=920}
+
+Firmware v3 (leitura calibrada, em volts reais) · PRBS **idêntico** ao do firmware (0,28/0,32, bit de 5 amostras) · $V_o$ médio 6,45 V · ruído ≈ 0,11 V rms.
+
+## ARX e OE no ensaio {.small-slide}
+
+| Estrutura | ARX: ajuste | ARX: ganho DC | OE: ajuste | OE: ganho DC |
+|:-:|:-:|:-:|:-:|:-:|
+| 2‑2‑2 | 91,5 % | 32,0 | 94,4 % | 29,1 |
+| 3‑3‑1 | 92,5 % | 32,1 | 94,7 % | 29,3 |
+| [3‑3‑2]{.hl} | 93,8 % | 30,8 | [94,7 %]{.hl} | 29,7 |
+| 3‑3‑3 | 37,5 % | 14,4 | 69,8 % | 25,5 |
+| 4‑4‑2 | 94,3 % | 30,2 | 94,7 % | 29,8 |
+
+: 1000 amostras para identificar, 500 para validar · ganho estático pelos patamares do ensaio: 28,3 · multímetro: 28,0 {tbl-colwidths="[16,21,21,21,21]"}
+
+- O atraso **$n_k=2$ se confirma**: com $n_k=3$ o ajuste desaba
+- O OE 3‑3‑2 é o melhor e o ganho dele fica a 5 % do multímetro
+
+## Validação: ensaio × modelos {.small-slide}
+
+![](imgs/real_Testeident_02_validacao.png){.nostretch width=1080}
+
+ARX e OE seguem o medido. O modelo médio **atualizado** ($V_F$ e $r$ medidos) acerta o nível e o formato, mas é mais lento; o nominal não serve.
+
+## Resposta ao degrau {.small-slide}
+
+![](imgs/real_Testeident_02_degrau.png){.nostretch width=1000}
+
+- A resposta estimada **sem estrutura** (FIR) coincide com ARX e OE
+- Medido: pico de 1,73 V em **0,3 ms**, final 1,18 V; o modelo atualizado tem o ganho certo, mas o pico só em 0,5 ms
+
+## Bode: ensaio × modelos {.small-slide}
+
+![](imgs/real_Testeident_02_bode.png){.nostretch width=880}
+
+Até ≈ 500 Hz os modelos concordam em ganho; acima, o sinal medido cai bem menos que o filtro LC + sensor previsto.
+
+## Polos e ganho {.small-slide}
+
+| | Nominal | Médio atualizado | ARX 3‑3‑2 | OE 3‑3‑2 |
+|:--|:-:|:-:|:-:|:-:|
+| Ganho DC | 32,5 | 28,0 | 30,8 | [29,7]{.hl} |
+| Par complexo | 1137 Hz, $\zeta=0{,}17$ | 1224 Hz, $\zeta=0{,}38$ | 1091 Hz, $\zeta=0{,}73$ | [884 Hz, $\zeta=0{,}72$]{.hl} |
+| 3º polo | $-3704$ rad/s (sensor) | — | $z=-0{,}36$ (espúrio) | [$-6196$ rad/s]{.hl} |
+
+: Polos equivalentes em $s$ {tbl-colwidths="[16,21,21,21,21]"}
+
+- **ARX ≈ OE** aqui: planta bem amortecida e $|A(e^{j\pi})|\approx 2{,}0$ (na simulação: 5,2), então o viés é pequeno
+- O 3º polo do ARX é **espúrio** ($z<0$); o OE devolve polos físicos
+
+## Modelo para o projeto do controlador {.small-slide}
+
+OE 3‑3‑2, $T_s=50\,\mu$s, entrada $\Delta d$, saída $\Delta v_o$ [V], em torno de $d=0{,}30$ e $V_o\approx 6{,}3$ V:
+
+$$
+G(z)=\frac{z^{-2}\,\big(19{,}033 - 32{,}328\,z^{-1} + 13{,}795\,z^{-2}\big)}{1 - 2{,}34035\,z^{-1} + 1{,}84864\,z^{-2} - 0{,}49146\,z^{-3}}
+$$
+
+- Ganho DC 29,7 V · par dominante em 884 Hz, $\zeta = 0{,}72$ · atraso de 2 amostras
+- Descreve o sinal que o **ADC lê**, que é o que o controlador vai realimentar
+
+## Situação e próximos passos {.small-slide}
+
+| Pergunta | Resposta | |
+|:--|:--|:-:|
+| O conversor está em CCM? | Sim: curva $V_o \times d$ é uma reta | ✅ |
+| O modelo médio vale em regime? | Sim, com $V_F \approx 2{,}44$ V e $r \approx 1{,}6\ \Omega$ | ✅ |
+| O ganho identificado confere? | Sim: OE 29,7 · patamares 28,3 · multímetro 28,0 | ✅ |
+| A dinâmica lida pelo ADC é a de $v_o$? | Ainda não confirmado: o pino responde ≈ 2× mais rápido que o modelo | ❓ |
+
+: {tbl-colwidths="[36,56,8]"}
+
+**Próximos passos:** osciloscópio no capacitor e no pino ADCINA3 durante o PRBS (mesma forma de onda ⇒ o modelo vale também para $v_o$) · medir $V_s$ a cada ensaio · projeto do controlador (ex.: PI) com o $G(z)$ do OE.
+
+# Firmware
+
+- Modos
+- Calibração
+- Como executar
+
+## Fluxo do firmware {.small-slide}
+
+1. `Setup_GPIO/ADC/ePWM`: GPIO0 = EPWM1A, GPIO1 em nível baixo (S2 OFF), ADCINA3 disparado pelo ePWM1 em TBCTR = 0
+2. **Partida suave:** rampa 0 → 0,30 em 0,2 s
+3. `MODO_ENSAIO 0` (**identificação**): 2 s em $d=0{,}30$, PRBS ±0,02, 1500 amostras em `DadosBuck[3][1500]` = $[t,\;d,\;v_o]$ e desliga
+4. `MODO_ENSAIO 1` (**medição contínua**): fica ligado; o duty segue `duty_manual`, editável no CCS; `vo_media` para comparar com o multímetro
+
+**Proteção:** se $v_o>10$ V (real) o conversor é desligado e o LED GPIO34 acende. ePWM em *free run*: pausar o CPU não congela a chave fechada.
+
+## Mudanças em relação ao código original {.small-slide}
+
+| Item | Antes | Agora |
+|:--|:-:|:-:|
+| Duty nominal | 0,451 | 0,30 |
+| PRBS (duty) | 0,40 / 0,50 | 0,28 / 0,32 |
+| Leitura de $v_o$ | fator 5,1285 | calibração medida: $6{,}51\,V_{pino}-1{,}20$ |
+| Estabilização | 30 s | rampa + 2 s |
+| Proteção | — | desliga se $v_o>10$ V |
+| Modos | só ensaio | identificação ou medição contínua |
+| Emulação do ePWM | congela a saída | *free run* |
+
+## Como executar e identificar {.small-slide}
+
+1. CCS: projeto **F28379D / CPU1** (RAM) com os arquivos de `Firmware/`; escolher `MODO_ENSAIO`
+2. Modo 0: rodar até `gravacao_concluida = 1` (≈ 2,1 s)
+3. Memory Browser → Save Memory: 4500 floats a partir de `0xC000` (formato do CCS)
+4. `python3 -I Analise/ident_real.py <arquivo>`: ARX, OE, FIR, comparação com os modelos médios, figuras e `resultados_real_<arquivo>.json`
+
+::: {.callout-tip title="A cada ensaio"}
+Medir $V_s$ e conferir `vo_media` contra o multímetro em $d=0{,}30$ (modo 1).
+:::
+
+{{< include _encerramento-rtx.qmd >}}

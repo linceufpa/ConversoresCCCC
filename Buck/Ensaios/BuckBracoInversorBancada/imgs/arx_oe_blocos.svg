@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 440" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="26">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#1B365D"/>
+    </marker>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#D0473B"/>
+    </marker>
+  </defs>
+  <!-- ===== ARX ===== -->
+  <text x="20" y="40" font-weight="700" fill="#1B365D" font-size="28">ARX</text>
+  <text x="110" y="40" fill="#6C757D" font-size="22">A(q) y = B(q) u + e   ⇒   y = (B/A) u + (1/A) e</text>
+  <g stroke="#1B365D" stroke-width="3" fill="none">
+    <path d="M70 140 H200" marker-end="url(#ar)"/>
+    <rect x="200" y="105" width="150" height="70" rx="8" fill="#F0F3F7"/>
+    <path d="M350 140 H510" marker-end="url(#ar)"/>
+    <circle cx="530" cy="140" r="20"/>
+    <path d="M550 140 H680" marker-end="url(#ar)"/>
+    <rect x="680" y="105" width="150" height="70" rx="8" fill="#F0F3F7"/>
+    <path d="M830 140 H1000" marker-end="url(#ar)"/>
+  </g>
+  <path d="M530 88 V118" stroke="#D0473B" stroke-width="3" marker-end="url(#arr)"/>
+  <text x="45" y="148" fill="#222" font-style="italic">u</text>
+  <text x="275" y="150" text-anchor="middle" fill="#222">B(q)</text>
+  <text x="755" y="150" text-anchor="middle" fill="#222">1 / A(q)</text>
+  <text x="1015" y="148" fill="#222" font-style="italic">y</text>
+  <text x="530" y="82" text-anchor="middle" fill="#D0473B" font-style="italic">e</text>
+  <text x="518" y="133" fill="#1B365D" font-size="20">+</text>
+  <text x="1080" y="125" fill="#D0473B" font-size="21">ruído passa pela</text>
+  <text x="1080" y="152" fill="#D0473B" font-size="21">dinâmica 1/A da planta</text>
+
+  <!-- ===== OE ===== -->
+  <text x="20" y="270" font-weight="700" fill="#1B365D" font-size="28">OE</text>
+  <text x="110" y="270" fill="#6C757D" font-size="22">y = (B/F) u + e</text>
+  <g stroke="#1B365D" stroke-width="3" fill="none">
+    <path d="M70 370 H200" marker-end="url(#ar)"/>
+    <rect x="200" y="335" width="250" height="70" rx="8" fill="#F0F3F7"/>
+    <path d="M450 370 H770" marker-end="url(#ar)"/>
+    <circle cx="790" cy="370" r="20"/>
+    <path d="M810 370 H1000" marker-end="url(#ar)"/>
+  </g>
+  <path d="M790 295 V348" stroke="#D0473B" stroke-width="3" marker-end="url(#arr)"/>
+  <text x="45" y="378" fill="#222" font-style="italic">u</text>
+  <text x="325" y="380" text-anchor="middle" fill="#222">B(q) / F(q)</text>
+  <text x="530" y="355" fill="#6C757D" font-size="20">saída "sem ruído" x</text>
+  <text x="1015" y="378" fill="#222" font-style="italic">y</text>
+  <text x="790" y="288" text-anchor="middle" fill="#D0473B" font-style="italic">e</text>
+  <text x="778" y="363" fill="#1B365D" font-size="20">+</text>
+  <text x="1080" y="355" fill="#D0473B" font-size="21">ruído soma direto</text>
+  <text x="1080" y="382" fill="#D0473B" font-size="21">na saída (medição/ADC)</text>
+</svg>

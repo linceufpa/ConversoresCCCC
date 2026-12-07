@@ -1,0 +1,28 @@
+{
+ "PI": {
+  "arquivo": "dados_pi.csv",
+  "duty_base": 0.30056617378333333,
+  "duty_alto": 0.31715085089666667,
+  "ganho_ensaio": 30.1483107921361,
+  "ganho_oe": 29.716165911174777,
+  "ajuste_modelo": 97.07351001010927,
+  "ajuste_ganho_corrigido": 97.08286795524545,
+  "duty_desvio_max_medido": 0.016977681411111112,
+  "duty_desvio_max_previsto": 0.01682546025713516,
+  "duty_desvio_max_corrigido": 0.016584289095975147,
+  "Vs_equivalente": 29.964589745212983
+ },
+ "RST": {
+  "arquivo": "dados_rst.csv",
+  "duty_base": 0.3312251680966667,
+  "duty_alto": 0.3510935218033333,
+  "ganho_ensaio": 25.165648215344092,
+  "ganho_oe": 29.716165911174777,
+  "ajuste_modelo": 96.72635425643934,
+  "ajuste_ganho_corrigido": 97.03465780604243,
+  "duty_desvio_max_medido": 0.020082442622222252,
+  "duty_desvio_max_previsto": 0.016828133607712514,
+  "duty_desvio_max_corrigido": 0.019871191818090772,
+  "Vs_equivalente": 26.96507091282883
+ }
+}

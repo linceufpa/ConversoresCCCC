@@ -1,0 +1,44 @@
+{
+ "arquivo": "dados_rst.csv",
+ "controlador": "RST",
+ "previsto": {
+  "subida_ms": 0.5,
+  "sobressinal": 2.5833826900376167,
+  "acomod_5_ms": 0.8,
+  "du_max": 0.016846070079858
+ },
+ "ajuste_previsto": 96.72635425643934,
+ "ajuste_previsto_mm5": 93.52779731769598,
+ "erro_regime_alto_V": -0.0003273027666663708,
+ "erro_regime_base_V": -0.0002509066333331589,
+ "ruido_vo_rms_V": 0.007068862370267814,
+ "ruido_duty_rms": 9.991552242927089e-05,
+ "duty_max_desvio": 0.020082442622222252,
+ "degraus": {
+  "degrau_1": {
+   "medido": {
+    "subida_ms": 0.55,
+    "sobressinal": 3.7689501000000902,
+    "acomod_5_ms": 0.8500000000000001
+   },
+   "previsto": {
+    "subida_ms": 0.5,
+    "sobressinal": 2.32713605277155,
+    "acomod_5_ms": 0.8
+   }
+  },
+  "degrau_2": {
+   "medido": {
+    "subida_ms": 0.55,
+    "sobressinal": 3.1918483999998415,
+    "acomod_5_ms": 0.9000000000000001
+   },
+   "previsto": {
+    "subida_ms": 0.5,
+    "sobressinal": 2.3271360243665384,
+    "acomod_5_ms": 0.8
+   }
+  }
+ },
+ "ganho_estatico": 25.165648215344092
+}

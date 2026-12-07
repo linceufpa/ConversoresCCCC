@@ -1,0 +1,23 @@
+figure.facecolor: FFFFFF
+axes.facecolor: FFFFFF
+savefig.facecolor: FFFFFF
+axes.edgecolor: 6C757D
+axes.labelcolor: 222222
+axes.titlecolor: 222222
+axes.spines.top: False
+axes.spines.right: False
+axes.grid: True
+grid.color: E3E7EE
+grid.linewidth: 0.8
+xtick.color: 6C757D
+ytick.color: 6C757D
+text.color: 222222
+axes.prop_cycle: cycler('color', ['1B365D', 'D0473B', '2E9C6B', 'D27A22', '7B4FD0', '2795B0'])
+lines.linewidth: 2.2
+font.family: sans-serif
+font.sans-serif: Roboto, Helvetica Neue, Arial, DejaVu Sans
+font.size: 15
+axes.titlesize: 16
+legend.frameon: False
+mathtext.fontset: cm
+savefig.transparent: False

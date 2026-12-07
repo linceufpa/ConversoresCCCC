@@ -1,0 +1,239 @@
+---
+title: "Discrepância entre o modelo médio e o modelo identificado do conversor Buck"
+subtitle: "Investigação das causas, hipóteses testadas contra os dados e modelo corrigido"
+author: "Raphael Teixeira — Faculdade de Engenharia Elétrica, UFPA/Campus Tucuruí"
+date: 2026-11-25
+date-format: "DD/MM/YYYY"
+lang: pt-BR
+format:
+  pdf:
+    pdf-engine: lualatex
+    documentclass: article
+    papersize: a4
+    fontsize: 11pt
+    geometry: [margin=2.3cm]
+    number-sections: true
+    toc: true
+    toc-depth: 2
+    colorlinks: true
+    fig-pos: "H"
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{float}
+        \allowdisplaybreaks
+crossref:
+  eq-prefix: "Eq."
+---
+
+# O problema
+
+Nos ensaios com o conversor Buck assíncrono (braço A da BOOSTXL‑3PHGANINV, LaunchPad F28379D), o modelo identificado por erro na saída (OE 3‑3‑2) descreveu os dados com excelente ajuste. O modelo médio, com os parâmetros de projeto ou mesmo com as perdas medidas, não reproduziu a dinâmica observada. Este relatório trata **só dessa discrepância**:
+
+1. o que os dados garantem;
+2. o modelo médio refeito, incluindo os efeitos que normalmente ficam de fora;
+3. um argumento estrutural que mostra que nenhum ajuste de $L$ e $C$ resolve o problema;
+4. sete hipóteses físicas ajustadas aos dados e validadas em ensaios independentes;
+5. o modelo corrigido e suas consequências para o controle;
+6. os testes de bancada que decidem a questão.
+
+**Resumo do resultado.** O sinal lido pelo ADC **não é** só a tensão no capacitor filtrada. Ele contém uma componente rápida, de grau relativo baixo em relação ao duty. Entre as hipóteses testadas, a que melhor explica os dados, com $L$ e $C$ nominais, é uma combinação de duas parcelas: o **nó de chaveamento filtrado** (constante de tempo de 120 µs, próxima do filtro de tensão de fase documentado para a placa) e a **tensão de saída filtrada** (370 µs, próxima do RC do divisor). Essa hipótese, chamada H5, atinge 91,4 % no ensaio de ajuste e **87,1 % num ensaio PRBS independente**, contra −4,4 % do modelo médio nominal. Um dos pesos ajustados, porém, não tem explicação física imediata, e a confirmação depende de medição em bancada (@sec-bancada).
+
+# O que os dados garantem
+
+Antes de culpar os dados, é preciso verificar se eles merecem confiança. Todas as verificações abaixo foram positivas:
+
+| Verificação | Resultado |
+|:--|:--|
+| Repetibilidade (mesmo PRBS em dois ensaios) | correlação de 0,9992 entre as respostas |
+| Resposta ao degrau sem estrutura (FIR de 80 coeficientes) × OE | coincidem amostra a amostra |
+| Atraso | $n_k = 2$, confirmado pela temporização e pela identificação ($n_k=3$ derruba o FIT para 70 %) |
+| Ganho estático | OE 29,7; patamares do PRBS 28,3; multímetro 28,0 |
+| Previsão da malha fechada pelo OE | FIT de 97 % com o PI e com o RST (ensaios reais) |
+| OE em PRBS independente (ensaio 1) | FIT de 89,7 % |
+
+: Evidências de que o modelo identificado descreve corretamente o sinal medido. {#tbl-confianca}
+
+A conclusão é que o modelo identificado está certo **sobre o sinal que o ADC lê**. A pergunta é por que esse sinal não se parece com a tensão de saída de um filtro $LC$.
+
+# O modelo médio, refeito
+
+## Estágio de potência
+
+Com a chave superior chaveando e a roda livre pela condução reversa do GaN (queda $V_F$), em CCM e com uma resistência série total $r$, o modelo médio é
+$$
+L\,\frac{di_L}{dt} = d\,V_s - (1-d)\,V_F - r\,i_L - v_o,\qquad
+C\,\frac{dv_C}{dt} = i_C,\qquad v_o = v_C + R_{esr}\,i_C,\qquad i_C = i_L - \frac{v_o}{R}.
+$$ {#eq-medio}
+Sem ESR ($R_{esr} = 0$) e linearizado em torno de $d_0$, resulta
+$$
+G_{LC}(s) = \frac{V_o(s)}{D(s)} = \frac{(V_s+V_F)/(LC)}{s^2 + \left(\dfrac{r}{L} + \dfrac{1}{RC}\right)s + \dfrac{1 + r/R}{LC}} ,
+\qquad
+V_o = \frac{R}{R+r}\big[d(V_s+V_F) - V_F\big].
+$$ {#eq-glc}
+A curva estática medida com multímetro, $V_o = 28{,}0\,d - 2{,}11$, fornece $V_F \approx 2{,}44$ V e $r \approx 1{,}59\ \Omega$. Com os valores de projeto ($L = 470\ \mu$H, $C = 41{,}67\ \mu$F, $R = 10\ \Omega$), a @eq-glc tem polos em 1224 Hz com $\zeta = 0{,}38$.
+
+## Efeitos acrescentados
+
+O modelo médio usual omite quatro efeitos. Todos foram incluídos na simulação usada nos testes:
+
+1. **Atraso digital:** o duty escrito após a amostra $k$ vale no período $k+1$; em média, a primeira amostra afetada é $y_{k+2}$.
+2. **Amostragem síncrona:** o ADC amostra sempre no centro do pulso ON ($\text{TBCTR} = 0$). Qualquer componente de chaveamento que chegue ao pino é amostrada sempre na mesma fase, o que cria um caminho quase direto do duty para a leitura.
+3. **ESR do capacitor:** cria um zero e uma parcela proporcional a $i_C$ em $v_o$.
+4. **Rede de medição:** divisor com filtro RC (nominal: $R_1 = 27$ kΩ, $R_2 = 3$ kΩ, $C_1 = 100$ nF, com $\tau = (R_1\parallel R_2)C_1 = 270\ \mu$s), possivelmente combinado com redes da própria placa.
+
+Para capturar exatamente os itens 1 e 2, as hipóteses foram simuladas pelo **circuito chaveado**, com exponenciais de matriz por segmento ON/OFF, bloqueio da corrente em zero e amostragem no centro do pulso, e não só pelo modelo médio.
+
+## Os valores dos componentes
+
+O valor $C = 41{,}666\,667\ \mu\text{F} = 1/24\,000$ F não é um valor comercial: parece resultado de um cálculo de projeto, por exemplo pela ondulação desejada. Isto é uma **inferência**. Os valores reais de $L$ (inclusive com a corrente de polarização de cerca de 0,6 A) e de $C$ precisam ser medidos.
+
+# Um limite estrutural: o grau relativo {#sec-grau}
+
+A resposta ao degrau de duty estimada sem estrutura (FIR) mostra que, para $\Delta d = 0{,}04$, a leitura calibrada sobe **0,77 V na primeira amostra afetada**, isto é, 50 µs após o início do novo pulso. O valor final é 1,18 V, e o pico, 1,73 V, ocorre em 0,3 ms.
+
+**Proposição.** No modelo médio, a tensão $v_C$ tem grau relativo 2 em relação a $d$, pois o duty age em $di_L/dt$, e $i_L$ age em $dv_C/dt$. Partindo do equilíbrio, após um degrau $\Delta d$,
+$$
+\Delta v_C(\tau) = \frac{(V_s+V_F)\,\Delta d}{2LC}\,\tau^2 + O(\tau^3).
+$$ {#eq-grau}
+Com os valores de projeto e $\tau = T_s$, obtém‑se $\Delta v_C(T_s) \approx$ **0,083 V**. Para chegar a 0,77 V seria preciso $LC \le 2{,}1\cdot10^{-9}$ s², ou seja, ressonância acima de 3,5 kHz, incompatível com qualquer valor plausível dos componentes e com a curva estática.
+
+**Condição.** O argumento vale se o caminho de medição de $v_C$ até o pino for **passa‑baixas**, com ganho em alta frequência menor ou igual ao ganho DC. Isso é necessário porque os 0,77 V estão em volts calibrados, a partir da tensão no pino. Sob essa condição, **o ADC precisa estar lendo um sinal de grau relativo menor**, como o nó de chaveamento (grau 0) ou a corrente no indutor (grau 1). A alternativa é uma rede de medição com zero (avanço de fase), testada como hipótese H6.
+
+# Valores de $L$ e $C$ e a curva estática
+
+Se o par de polos identificado (884 Hz, $\zeta = 0{,}72$) fosse o par $LC$, então com $r = 1{,}59\ \Omega$ e $R = 10\ \Omega$:
+$$
+LC = \frac{1+r/R}{\omega_0^2},\qquad \frac{r}{L} + \frac{1}{RC} = 2\zeta\omega_0 ,
+$$
+o que tem duas soluções: **ramo 1**, $L = 214\ \mu$H e $C = 176\ \mu$F; **ramo 2**, $L = 2{,}79$ mH e $C = 13{,}4\ \mu$F. Essa dedução é **condicional**: se a medição mistura outros sinais, os polos identificados não são os do $LC$.
+
+A curva estática simulada no circuito chaveado (@fig-estatico) **elimina o ramo 1**: com $L = 214\ \mu$H, o conversor entraria em DCM e $V_o$ seria 4,43 / 5,68 / 6,86 V, contra 3,50 / 4,88 / 6,30 V medidos. O ramo 2 (3,47 / 4,86 / 6,26 V) e os valores de projeto (3,44 / 4,84 / 6,23 V) reproduzem a curva medida, e a estática não distingue entre eles. Ajustar $L$ e $C$ **não basta**: pela @sec-grau, nenhum desses conjuntos explica o salto inicial.
+
+![Curva estática: multímetro × circuito chaveado com os valores de projeto e com os dois ramos de $(L, C)$.](imgs/disc_estatico.png){#fig-estatico width=72%}
+
+# Hipóteses testadas contra os dados
+
+Cada hipótese foi simulada pelo circuito chaveado, com $L$, $C$, $R$, $r$ e $V_F$ nominais salvo indicação contrária. Os parâmetros livres foram ajustados nas 1000 primeiras amostras do PRBS do ensaio 2 (`Testeident_02.csv`). Em seguida, o modelo foi avaliado em quatro conjuntos de dados:
+
+- as 500 amostras restantes do ensaio 2 (validação);
+- o **PRBS do ensaio 1** (`Testeident.csv`, convertido pela calibração), totalmente independente;
+- os ensaios de malha fechada do PI e do RST, com o duty registrado usado como entrada.
+
+| | Hipótese | Parâmetros ajustados | PRBS 2 | **PRBS 1** | PI | RST |
+|:-:|:--|:--|:-:|:-:|:-:|:-:|
+| H0 | modelo médio nominal, $v_o$ pelo RC do divisor (sem ajuste) | — | −5,4 | **−4,4** | 82,7 | 82,4 |
+| H1 | $v_o$ com filtro livre | $\tau$ → 5 µs (limite) | 22,3 | 26,0 | 82,1 | 93,5 |
+| H2 | $v_o$ com ESR | ESR → 10 Ω (limite) | 69,4 | 68,6 | 54,4 | 24,5 |
+| H3 | $v_o$, filtro, $L$ e $C$ livres | $C$ → 5 µF (limite) | 70,4 | 69,6 | 72,0 | 46,9 |
+| H4 | só o nó de chaveamento filtrado | $\tau_1 = 63$ µs | 72,0 | 70,8 | 62,6 | 36,2 |
+| **H5** | **nó de chaveamento + $v_o$, filtros separados** | $\tau_1 = 120$ µs, $\tau_2 = 366$ µs | **91,4** | **87,1** | **92,0** | 87,3 |
+| H6a | $v_o$ por avanço fixo ($C_1$ sobre $R_1$) | — | 35,3 | 37,4 | 13,8 | 16,4 |
+| H6 | $v_o$ por avanço/atraso livre | $\tau_z = 175$ µs, $\tau_p$ → 5 µs | 72,3 | 73,0 | 84,0 | 96,5 |
+| OE | caixa‑preta (referência) | — | 94,7 | 89,7 | 94,9 | 81,0 |
+
+: FIT [%] de cada hipótese. PRBS 2: validação; PRBS 1, PI e RST: dados independentes. {#tbl-hip tbl-colwidths="[5,37,22,9,9,9,9]"}
+
+![FIT por hipótese em cada conjunto de dados.](imgs/disc_hipoteses.png){#fig-hip width=88%}
+
+**Leitura da tabela.**
+
+- **H0**, o modelo médio nominal, falha nos dois PRBS (cerca de −5 %). O mesmo modelo chega a 82 % nos ensaios de malha fechada porque o duty, nesses ensaios, é suave e concentrado em baixa frequência. Ensaios em malha fechada **discriminam pouco**. No ensaio do RST há ainda a variação de ganho de cerca de 16 % documentada anteriormente.
+- **H1 a H3** mantêm a medição como $v_o$ filtrado e só reajustam parâmetros. Os ajustes vão aos limites (filtro de 5 µs, ESR de 10 Ω, $C$ de 5 µF) e não passam de cerca de 70 %. Isso confirma a @sec-grau: **reajustar o modelo médio não resolve**.
+- **H4** (só o nó de chaveamento) explica o salto inicial, mas não a parte lenta.
+- **H5** combina as duas parcelas e é a única hipótese com $L$ e $C$ nominais acima de 90 %. Ela **generaliza** para o PRBS independente (87,1 %, contra 89,7 % do OE).
+- **H6** (rede de avanço) fica em cerca de 73 % nos PRBS. A versão com $C_1$ ligado sobre $R_1$ (H6a) é **rejeitada**.
+
+# O modelo corrigido (H5)
+
+![Hipótese H5: o ADC lê uma combinação do nó de chaveamento e da tensão de saída, cada um com seu filtro.](imgs/disc_diagrama.png){#fig-diag width=95%}
+
+No circuito chaveado, a leitura amostrada no centro do pulso ON é
+$$
+y_k = w_1\,f_1(kT_s) + w_2\,f_2(kT_s) + c,\qquad
+\tau_1\dot f_1 = v_{sw}(t) - f_1,\qquad
+\tau_2\dot f_2 = v_o(t) - f_2 ,
+$$ {#eq-h5}
+com $v_{sw}(t) = V_s$ no ON e $-V_F$ no OFF. Os parâmetros ajustados são $w_1 = 1{,}735$, $w_2 = -1{,}019$ (em volts calibrados), $\tau_1 = 120\ \mu$s (1,32 kHz) e $\tau_2 = 366\ \mu$s (435 Hz).
+
+Na forma média, adequada para projeto, a função de transferência é
+$$
+G_{med}(s) = (V_s+V_F)\left[\frac{w_1}{1+s\tau_1} + \frac{w_2}{1+s\tau_2}\,\frac{1/(LC)}{s^2 + \left(\frac{r}{L}+\frac{1}{RC}\right)s + \frac{1+r/R}{LC}}\right] ,
+$$ {#eq-gmed}
+discretizada por ZOH e com uma amostra de atraso adicional. Com os parâmetros acima, sem nenhum reajuste, ela tem FIT de 91,4 %, o mesmo do modelo chaveado. Seus elementos são:
+
+- polos em $-2891 \pm j7129$ (o par $LC$: 1224 Hz, $\zeta = 0{,}38$), $-8313$ e $-2731$ rad/s (os filtros);
+- zeros em $-3530 \pm j6511$ e $-1453$ rad/s;
+- ganho DC de 27,8, coerente com os 28,0 medidos pelo multímetro.
+
+**Consistência estática.** Em regime, $v_{sw} = v_o(1 + r/R)$, e os pesos dão $w_1(1+r/R) + w_2 = 1{,}735\cdot1{,}159 - 1{,}019 \approx 0{,}99$. O modelo reproduz sozinho a calibração afim feita com o multímetro, embora ela não tenha sido imposta no ajuste.
+
+![Validação no ensaio 2: medido × H0 (nominal) × H5 (corrigido) × OE.](imgs/disc_validacao.png){#fig-val width=95%}
+
+![Resposta ao degrau: dados (FIR), leitura prevista por H5, tensão no capacitor sob H5, modelo médio nominal e o limite da @eq-grau.](imgs/disc_degrau.png){#fig-degrau width=95%}
+
+A @fig-degrau mostra o mecanismo. O salto inicial e o pico de 1,73 V vêm da parcela do **nó de chaveamento**, que responde ao duty já no primeiro período. A tensão no capacitor sob H5 respeita o limite da @eq-grau (0,074 V na primeira amostra, contra o limite de 0,083 V) e é bem mais lenta que a leitura.
+
+## O que H5 não explica
+
+- **O peso negativo de $v_o$** ($w_2 < 0$) não tem mecanismo físico identificado. Ele pode indicar a forma de ligação das redes de medição, como uma referência comum ou o compartilhamento do pino, ou ainda um efeito não modelado que o ajuste compensa.
+- **A magnitude do peso do nó de chaveamento.** No pino, $w_1/6{,}51 \approx 0{,}27$, cerca de 6,5 vezes a razão do divisor de tensão de fase documentada pela TI para a placa (fundo de escala de 81,5 V para 3,3 V, ou seja, cerca de 1/24,7). O **polo** do filtro, por outro lado, é compatível: 1,32 kHz ajustado contra 1,10 kHz documentado (`USER_M1_VOLTAGE_FILTER_POLE_Hz` do *MotorControl SDK*).
+- **O offset de 0,185 V no pino** na calibração, que continua sem explicação.
+
+Por isso, H5 deve ser tratada como **a melhor entre as hipóteses testadas**, e não como a explicação definitiva.
+
+# Consequências para o controle
+
+Os controladores PI e RST foram projetados sobre o OE, que descreve a **leitura**. Por isso eles funcionaram como previsto na bancada (FIT de 97 %). Se H5 estiver correta, porém, a **tensão real no capacitor** não é o que o controlador vê. A @fig-mf simula a malha fechada sobre o circuito chaveado de H5, com o controlador realimentado pela leitura:
+
+| | Leitura do ADC (sobressinal) | $v_o$ no capacitor (sobressinal) | $v_o$ no capacitor (acomodação, 5 %) |
+|:--|:-:|:-:|:-:|
+| PI | 0,4 % | 0 % | 2,1 ms |
+| RST | 3,8 % | 0 % | 2,2 ms |
+
+: Malha fechada sobre H5: leitura × tensão real (simulação condicionada a H5). {#tbl-mf}
+
+![Malha fechada sobre a planta corrigida H5: leitura do ADC × tensão no capacitor.](imgs/disc_malha_fechada.png){#fig-mf width=95%}
+
+Sob H5, a tensão real acomoda em cerca de 2 ms, aproximadamente o dobro da leitura, sem sobressinal. O vale do PI aparece atenuado também na tensão real. Em regime não há diferença: o integrador zera o erro da leitura, e a calibração estática faz a leitura coincidir com $v_o$.
+
+# O que significa "corrigir"
+
+**No modelo.** A planta a usar no projeto é a cadeia completa
+$$
+G_{\text{projeto}}(s) = \underbrace{G_{LC}(s)}_{\text{conversor}}\ \cdot\ \underbrace{H_{\text{med}}(s)}_{\text{rede de medição}}
+.
+$$
+Sob H5, essa cadeia é a $G_{med}(s)$ da @eq-gmed.
+O OE já representa essa cadeia; H5 dá a ela uma estrutura física. Para controlar a tensão **real**, o projeto deve considerar a relação entre a leitura e $v_o$ (@tbl-mf), ou a medição deve ser corrigida.
+
+**No hardware.** O objetivo é que o ADC leia $v_o$ por um passa‑baixas puro:
+
+1. confirmar no esquemático da BOOSTXL‑3PHGANINV qual sinal da placa chega ao pino do LaunchPad usado como ADCINA3, e garantir que ele não seja compartilhado com a medição de tensão de fase;
+2. conferir a posição do $C_1$, que deve ficar em paralelo com $R_2$ (do pino ao terra);
+3. ligar o terra do divisor diretamente ao terra do ADC;
+4. após a correção, repetir a identificação: se H5 estiver certa, o novo OE deve se aproximar de $G_{LC}(s)$ filtrado por 270 µs, e o modelo médio passa a valer.
+
+# Testes de bancada que decidem a questão {#sec-bancada}
+
+| Teste | Como | Esperado sob H5 | Esperado se o pino lê só $v_o$ (passa‑baixas) | Esperado sob rede de avanço (H6) |
+|:--|:--|:--|:--|:--|
+| 1. Divisor desconectado | retirar $R_1$ do $v_o$ e operar em malha aberta (modo de medição contínua) | o pino continua seguindo o duty (parcela do nó) | o pino cai a cerca de 0 | o pino cai a cerca de 0 |
+| 2. Osciloscópio | pino × capacitor × nó de fase num degrau de `duty_manual` | o pino sobe em menos de 0,1 ms, com componente de 20 kHz; o capacitor sobe em cerca de 0,5 ms | pino e capacitor igualmente lentos | o pino tem sobressinal sobre o capacitor, sem 20 kHz |
+| 3. Medição isolada | chaves desligadas; degrau ou onda quadrada injetada em $v_o$ por um gerador | o pino segue $v_o$ com $\tau_2$ e ganho do divisor | idem | o pino tem pico e decaimento |
+| 4. Injeção no nó de fase | chaves desligadas; tensão externa limitada no nó A | o pino responde | o pino não responde | o pino não responde |
+| 5. Medidor LCR | $L$ com e sem polarização de cerca de 0,6 A; $C$ e ESR | — | — | — |
+| 6. Inspeção | posição de $C_1$; trilha do ADCINA3 no esquemático | pino compartilhado com a tensão de fase | pino só com o divisor | $C_1$ sobre $R_1$ |
+
+: Testes que distinguem as hipóteses. {#tbl-bancada tbl-colwidths="[13,25,22,20,20]"}
+
+A ordem recomendada é 1 → 2 → 6 → 5. O teste 1 sozinho já distingue H5 das demais.
+
+# Conclusões
+
+- Os dados são confiáveis: são repetíveis, o FIR coincide com o OE, o ganho confere com o multímetro e a malha fechada foi prevista com 97 %. O problema não está na identificação.
+- O modelo médio, mesmo com perdas, ESR e parâmetros reajustados, **não pode** explicar a resposta medida. Pelo argumento de grau relativo, a tensão no capacitor sobe no máximo cerca de 0,08 V no primeiro período, enquanto a leitura sobe 0,77 V. O ADC enxerga um sinal mais rápido que $v_C$.
+- A curva estática elimina a hipótese de $L$ pequeno ($L \approx 214\ \mu$H levaria à DCM) e não distingue os valores de projeto de outras combinações. $L$ e $C$ precisam ser medidos.
+- A melhor hipótese testada (H5) é que **o ADC lê uma combinação do nó de chaveamento filtrado (cerca de 120 µs) e da tensão de saída filtrada (cerca de 370 µs)**. Ela explica 91 % dos dados de ajuste e 87 % de um PRBS independente, com $L$ e $C$ nominais, e reproduz o ganho estático sem que isso seja imposto. O peso negativo de $v_o$, a magnitude da parcela do nó e o offset de 0,185 V ainda não têm mecanismo físico identificado.
+- Para o controle, os projetos baseados no OE continuam corretos **para a leitura**. Sob H5, a tensão real seria mais lenta (cerca de 2 ms) e sem sobressinal.
+- A questão se decide em bancada: o teste 1 (desconectar o divisor) e o teste 2 (osciloscópio) bastam para confirmar ou descartar H5.
