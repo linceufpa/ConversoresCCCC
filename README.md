@@ -2,7 +2,7 @@
 
 Modelagem, identificação e controle de conversores CC-CC (Buck, Boost, Buck-Boost) na plataforma
 LAUNCHXL-F28379D — Prof. Dr. Raphael Teixeira (UFPA, Campus de Tucuruí).
-Site (quando publicado): <https://raphateixeira.github.io/ConversoresCCCC/>.
+Site (quando publicado): <https://linceufpa.github.io/ConversoresCCCC/>.
 
 Reúne, desde 2026-11-25, três fontes, com o histórico de commits de `Buck/` e `CC2CC/`:
 
@@ -13,6 +13,6 @@ Reúne, desde 2026-11-25, três fontes, com o histórico de commits de `Buck/` e
 | `CC2CC/` | IC do Luiz: plano, etapas, trabalho motor-gerador | `ControleCC2CC` |
 
 ```bash
-sh ../.github/scripts/atualizar-tema.sh   # baixa o tema
+sh ~/GitRTx/.github/scripts/atualizar-tema.sh   # baixa o tema
 quarto preview
 ```

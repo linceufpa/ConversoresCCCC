@@ -25,16 +25,16 @@ execute:
 website:
   title: "Conversores CC-CC"
   description: "Modelagem, identificação e controle de conversores CC-CC — Prof. Dr. Raphael Teixeira (UFPA-CAMTUC-FEE)"
-  site-url: https://raphateixeira.github.io/ConversoresCCCC/
-  repo-url: https://github.com/raphateixeira/ConversoresCCCC
+  site-url: https://linceufpa.github.io/ConversoresCCCC/
+  repo-url: https://github.com/linceufpa/ConversoresCCCC
   reader-mode: true
   navbar:
     background: "#FFFFFF"
     foreground: "#0F1B33"
     title: "Conversores CC-CC"
     left:
-      - text: "Início"
-        href: https://raphateixeira.github.io/index.html
+      - text: "LINCE"
+        href: https://linceufpa.github.io/
       - text: "Conversores CC-CC"
         href: index.qmd
     right:
@@ -89,11 +89,11 @@ website:
           - text: "Motor-gerador (identificação)"
             href: "CC2CC/IdentificacaoMotorGerador/Motor Gerador Indentificação.ipynb"
       - icon: github
-        href: https://github.com/raphateixeira/ConversoresCCCC
+        href: https://github.com/linceufpa/ConversoresCCCC
         aria-label: Repositório no GitHub
   page-footer:
     border: false
-    center: "©2026 Prof. Dr. Raphael Teixeira — UFPA-CAMTUC-FEE"
+    center: "©2026 [LINCE](https://linceufpa.github.io/) · Prof. Dr. Raphael Teixeira — UFPA-CAMTUC-FEE"
 
 format:
   html:

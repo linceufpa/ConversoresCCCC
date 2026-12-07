@@ -11,4 +11,4 @@ Organizado em uma pasta por etapa do plano: `Plano/`, `Fundamentacao/`, `Bancada
 `Modelagem/`, `Identificacao/`, `Controle/`. A pasta `IdentificacaoMotorGerador/` guarda o
 trabalho exploratório anterior a este plano (identificação de uma bancada motor-gerador).
 
-🔗 Site: https://raphateixeira.github.io/ConversoresCCCC/#cc2cc
+🔗 Site: https://linceufpa.github.io/ConversoresCCCC/#cc2cc
