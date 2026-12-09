@@ -249,7 +249,7 @@ V~in~ = 10 V, L = 2,2 mH, C = 47 µF (os do BK02; sem a capacitância do barrame
 :::
 
 ::: {style="font-size:0.85em"}
-- Fundamentos já publicados para ele: [identificação no Notas](https://raphateixeira.github.io/Notas/fundamentos/identificacao-sistemas/index.html), [controle digital](https://raphateixeira.github.io/Notas/fundamentos/controle-digital/index.html), [MPC](https://raphateixeira.github.io/Notas/fundamentos/controle-mpc/index.html), [DeePC](https://raphateixeira.github.io/DeePC/). A criar: **RST** (Landau & Zito), **VRFT**, **LPV** (`Notas/fundamentos`).
+- Fundamentos já publicados para ele: [identificação no Notas](https://raphateixeira.github.io/IdentificacaoSistemas/), [controle digital](https://raphateixeira.github.io/ControleDigital/), [MPC](https://raphateixeira.github.io/ControleMPC/), [DeePC](https://raphateixeira.github.io/DeePC/). A criar: **RST** (Landau & Zito), **VRFT**, **LPV** (`Notas/fundamentos`).
 :::
 
 ## Firmware: o que reaproveitar
